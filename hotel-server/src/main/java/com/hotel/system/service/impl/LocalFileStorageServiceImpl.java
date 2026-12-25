@@ -3,7 +3,6 @@ import com.hotel.system.common.BusinessException;
 
 import com.hotel.system.service.FileStorageService;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -18,14 +17,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
-/**
- * 本地文件存储实现（默认）。
- *
- * <p>{@code file.storage.type} 未配置或为 {@code local} 时生效，文件写入
- * {@code file.storage.local-path}（默认 ./uploads），通过 {@code /api/file/download/**} 读取。
- */
+/** 上传文件统一存入 file.storage.local-path。 */
 @Service
-@ConditionalOnProperty(name = "file.storage.type", havingValue = "local", matchIfMissing = true)
 public class LocalFileStorageServiceImpl implements FileStorageService {
 
     @Value("${file.storage.local-path:./uploads}")
@@ -47,7 +40,7 @@ public class LocalFileStorageServiceImpl implements FileStorageService {
             throw new BusinessException("本地文件写入失败: " + e.getMessage());
         }
 
-        return getAccessUrl(relativePath);
+        return "/api/file/download/" + relativePath;
     }
 
     @Override
@@ -77,11 +70,6 @@ public class LocalFileStorageServiceImpl implements FileStorageService {
         } catch (IOException e) {
             throw new BusinessException("文件删除失败: " + e.getMessage());
         }
-    }
-
-    @Override
-    public String getAccessUrl(String objectKey) {
-        return "/api/file/download/" + objectKey;
     }
 
     @Override

@@ -65,7 +65,7 @@ public class GlobalExceptionHandler {
 
     /**
      * 处理文件未找到异常
-     * 常见于读取本地存储/Oss 中已被删除或路径错误的文件
+     * 常见于读取本地存储 中已被删除或路径错误的文件
      *
      * @param e 文件未找到异常
      * @return code=404 的错误响应

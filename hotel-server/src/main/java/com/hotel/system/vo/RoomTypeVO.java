@@ -12,12 +12,6 @@ public class RoomTypeVO {
     @Schema(description = "房型ID")
     private Long id;
 
-    @Schema(description = "酒店ID")
-    private Long hotelId;
-
-    @Schema(description = "酒店名称")
-    private String hotelName;
-
     @Schema(description = "房型名称")
     private String typeName;
 

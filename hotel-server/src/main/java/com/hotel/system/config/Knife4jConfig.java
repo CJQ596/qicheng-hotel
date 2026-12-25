@@ -25,7 +25,7 @@ public class Knife4jConfig {
                         // 文档标题
                         .title("栖程酒店 API")
                         // 描述
-                        .description("酒店预订、点餐、权限管理")
+                        .description("客房预订、保洁、权限管理")
                         // 版本
                         .version("v1.0")
                         // 联系人信息

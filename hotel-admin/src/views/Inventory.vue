@@ -13,7 +13,7 @@ async function load(offset:number) {
   try {
     const types = await getRoomTypes()
     const result = await Promise.all(types.map(async t => ({
-      name:t.hotelName + ' · ' + t.typeName,
+      name:t.typeName,
       days:(await getAvailability(t.id,dateAt(offset),dateAt(offset+7))).days
     })))
     rows.value = result
@@ -31,7 +31,7 @@ onMounted(() => load(0))
     <span class="muted">在售房型 · 剩余 / 总数</span>
   </div>
   <div v-loading="loading" class="panel">
-    <table><thead><tr><th>门店与房型</th><th v-for="date in week" :key="date">{{ date.slice(5) }}</th></tr></thead>
+    <table><thead><tr><th>房型</th><th v-for="date in week" :key="date">{{ date.slice(5) }}</th></tr></thead>
       <tbody><tr v-for="row in rows" :key="row.name"><th>{{ row.name }}</th>
         <td v-for="d in row.days" :key="d.date" :class="{full:!d.available}">{{ d.available }} / {{ d.total }}</td>
       </tr></tbody>

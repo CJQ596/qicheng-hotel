@@ -168,10 +168,9 @@ onMounted(load)
 
       <el-table row-key="id" v-loading="loading" :data="rows" stripe class="order-table" empty-text="暂无订单">
         <el-table-column prop="orderNo" label="订单号" min-width="185" />
-        <el-table-column label="酒店与房型" min-width="150">
+        <el-table-column label="房型" min-width="150">
           <template #default="{ row }">
             {{ row.typeName || '房型已下架' }}
-            <div class="muted">{{ row.hotelName }}</div>
           </template>
         </el-table-column>
         <el-table-column label="房号" width="78">

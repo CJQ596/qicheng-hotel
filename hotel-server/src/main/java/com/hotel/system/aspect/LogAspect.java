@@ -1,6 +1,8 @@
 package com.hotel.system.aspect;
 
-import com.alibaba.fastjson.JSON;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.hotel.system.annotation.LogRecord;
 import com.hotel.system.entity.SysLog;
 import com.hotel.system.entity.User;
@@ -30,6 +32,7 @@ import java.time.LocalDateTime;
 public class LogAspect {
 
     private final UserMapper userMapper;
+    private final ObjectMapper json;
 
     @Pointcut("@annotation(com.hotel.system.annotation.LogRecord)")
     public void logPointCut() {}
@@ -64,24 +67,24 @@ public class LogAspect {
         String methodName = signature.getName();
         sysLog.setMethod(className + "." + methodName);
 
-        Object[] args = joinPoint.getArgs();
-        if (args != null && args.length > 0) {
-            // 过滤掉 HttpServletRequest/Response 等不可序列化参数
-            StringBuilder sb = new StringBuilder();
-            for (int i = 0; i < args.length; i++) {
-                if (args[i] instanceof HttpServletRequest
-                        || args[i] instanceof jakarta.servlet.http.HttpServletResponse) {
-                    continue;
-                }
-                if (sb.length() > 0) sb.append(", ");
-                try {
-                    sb.append(JSON.toJSONString(args[i]));
-                } catch (Exception e) {
-                    sb.append("[unserializable]");
-                }
+        // 仅记录数值标识，不持久化请求正文、证件、令牌或异常描述。
+        ArrayNode params = json.createArrayNode();
+        for (Object arg : joinPoint.getArgs()) {
+            if (arg instanceof Long id) {
+                params.add(id);
+            } else if (arg != null && arg.getClass().getPackageName().equals("com.hotel.system.dto")) {
+                JsonNode dto = json.valueToTree(arg);
+                var ids = json.createObjectNode();
+                dto.fields().forEachRemaining(field -> {
+                    String key = field.getKey();
+                    if (("id".equals(key) || key.endsWith("Id")) && field.getValue().isIntegralNumber()) {
+                        ids.set(key, field.getValue());
+                    }
+                });
+                if (!ids.isEmpty()) params.add(ids);
             }
-            sysLog.setParams(sb.length() > 2000 ? sb.substring(0, 2000) : sb.toString());
         }
+        sysLog.setParams(params.toString());
 
         sysLog.setExecutionTime(costTime);
         sysLog.setCreateTime(LocalDateTime.now());
@@ -97,7 +100,7 @@ public class LogAspect {
             sysLog.setUserId(userId);
             User user = userMapper.selectById(userId);
             if (user != null) {
-                sysLog.setUsername(user.getUsername() != null ? user.getUsername() : user.getPhone());
+                sysLog.setUsername(user.getUsername());
             }
         }
 

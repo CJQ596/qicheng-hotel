@@ -16,7 +16,7 @@ onMounted(load)
 
 <template>
   <section class="actions">
-    <b>全部门店</b><span class="muted">今日前台工作</span><el-button size="small" @click="load">刷新</el-button>
+    <b>本店</b><span class="muted">今日前台工作</span><el-button size="small" @click="load">刷新</el-button>
   </section>
   <section v-if="data" class="metrics">
     <article v-for="(value,name) in {'今日待入住':data.arrivals,'当前在住':data.staying,'今日待退房':data.departures,'今日有效房费':formatMoney(data.revenue)}" :key="name" class="panel">
@@ -31,7 +31,7 @@ onMounted(load)
       </div>
     </div>
   </section>
-  <p class="muted">房费按今日支付且未退款的客房订单汇总，单位为元。餐单另计。</p>
+  <p class="muted">房费按今日支付且未退款的客房订单汇总，单位为元。</p>
   <el-button type="primary" @click="$router.push('/orders')">前往前台办理入住 →</el-button>
 </template>
 

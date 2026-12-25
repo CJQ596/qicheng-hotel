@@ -20,7 +20,6 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.io.File;
 import java.io.IOException;
-import java.net.URI;
 import java.nio.file.Files;
 import java.util.Arrays;
 import java.util.HashSet;
@@ -47,7 +46,7 @@ public class FileController {
     @PostMapping("/upload")
     public R<String> upload(
             @Parameter(description = "上传文件") @RequestParam("file") MultipartFile file,
-            @Parameter(description = "文件模块 avatar/room/hotel/comment") @RequestParam(defaultValue = "common") String module) {
+            @Parameter(description = "文件模块 avatar/room/comment") @RequestParam(defaultValue = "common") String module) {
 
         validateFile(file);
 
@@ -84,7 +83,7 @@ public class FileController {
     }
 
     @Operation(summary = "删除文件")
-    @com.hotel.system.annotation.RequiresPerm("hotel:manage")
+    @com.hotel.system.annotation.RequiresPerm("file:delete")
     @DeleteMapping("/delete")
     public R<Void> delete(
             @Parameter(description = "文件完整URL") @RequestParam String fileUrl) {
@@ -111,13 +110,6 @@ public class FileController {
 
         // 本地存储：直接读取文件返回
         File file = fileStorageService.resolveFile(relativePath);
-        if (file == null) {
-            // 对象存储：重定向到公网地址
-            HttpHeaders headers = new HttpHeaders();
-            headers.setLocation(URI.create(fileStorageService.getAccessUrl(relativePath)));
-            return new ResponseEntity<>(headers, HttpStatus.MOVED_PERMANENTLY);
-        }
-
         if (!file.exists() || !file.isFile()) {
             return ResponseEntity.status(HttpStatus.NOT_FOUND).body("文件不存在");
         }

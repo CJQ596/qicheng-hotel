@@ -2,7 +2,6 @@ export type Task = {
   id:number
   roomNum:string
   floor:number
-  hotelName:string
   cleanerId?:number
   cleanerName?:string
   status:number

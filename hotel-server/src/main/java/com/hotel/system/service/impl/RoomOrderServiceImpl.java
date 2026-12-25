@@ -7,7 +7,6 @@ import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.hotel.system.common.BusinessException;
 import com.hotel.system.dto.OrderCreateDTO;
 import com.hotel.system.entity.MemberLevel;
-import com.hotel.system.entity.Hotel;
 import com.hotel.system.entity.OrderRoomHold;
 import com.hotel.system.entity.Payment;
 import com.hotel.system.entity.Room;
@@ -27,7 +26,6 @@ import com.hotel.system.mapper.RoomTypeInventoryMapper;
 import com.hotel.system.mapper.UserMapper;
 import com.hotel.system.mapper.UserMemberMapper;
 import com.hotel.system.service.HotelCustomerService;
-import com.hotel.system.service.HotelService;
 import com.hotel.system.service.MemberPointsService;
 import com.hotel.system.service.PaymentService;
 import com.hotel.system.service.RoomInventoryService;
@@ -87,8 +85,6 @@ public class RoomOrderServiceImpl
     @Autowired
     private PaymentService paymentService;
     @Autowired
-    private HotelService hotelService;
-    @Autowired
     private HotelCustomerService hotelCustomerService;
     @Autowired
     private UserMemberMapper userMemberMapper;
@@ -126,9 +122,7 @@ public class RoomOrderServiceImpl
         RoomType roomType = roomTypeService.lambdaQuery()
                 .eq(RoomType::getId, dto.getRoomTypeId()).eq(RoomType::getStatus, 1)
                 .last("FOR SHARE").one();
-        if (roomType == null || !hotelService.lambdaQuery()
-                .eq(Hotel::getId, roomType.getHotelId())
-                .eq(Hotel::getStatus, 1).exists()) {
+        if (roomType == null) {
             throw new BusinessException(404, "房型不存在或已下架");
         }
 
@@ -420,19 +414,12 @@ public class RoomOrderServiceImpl
         if (order == null) throw new BusinessException(404, "订单不存在");
 
         RoomType roomType = roomTypeService.getById(order.getRoomTypeId());
-        Hotel hotel = null;
-        if (roomType != null) {
-            hotel = hotelService.getById(roomType.getHotelId());
-        }
 
         OrderDetailVO vo = new OrderDetailVO();
         fillOrderVO(vo, order);
 
         if (roomType != null) {
             vo.setTypeName(roomType.getTypeName());
-        }
-        if (hotel != null) {
-            vo.setHotelName(hotel.getName());
         }
         if (order.getRoomId() != null) {
             Room room = roomService.getById(order.getRoomId());
@@ -562,9 +549,6 @@ public class RoomOrderServiceImpl
                 .collect(Collectors.toMap(User::getId, User::getPhone));
         Map<Long, RoomType> types = roomTypeService.listByIds(typeIds).stream()
                 .collect(Collectors.toMap(RoomType::getId, type -> type));
-        List<Long> hotelIds = types.values().stream().map(RoomType::getHotelId).distinct().toList();
-        Map<Long, String> hotels = hotelIds.isEmpty() ? Map.of() : hotelService.listByIds(hotelIds).stream()
-                .collect(Collectors.toMap(Hotel::getId, Hotel::getName));
         Map<Long, String> roomNumMap = roomIds.isEmpty()
                 ? Collections.emptyMap()
                 : roomService.listByIds(roomIds).stream()
@@ -578,7 +562,6 @@ public class RoomOrderServiceImpl
             RoomType type = types.get(o.getRoomTypeId());
             if (type != null) {
                 vo.setTypeName(type.getTypeName());
-                vo.setHotelName(hotels.get(type.getHotelId()));
             }
             if (o.getRoomId() != null) {
                 vo.setRoomNum(roomNumMap.getOrDefault(o.getRoomId(), ""));

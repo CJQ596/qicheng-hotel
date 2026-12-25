@@ -80,7 +80,6 @@ flowchart TD
 
 ```mermaid
 erDiagram
-    HOTEL ||--o{ ROOM_TYPE : offers
     ROOM_TYPE ||--o{ ROOM : contains
     ROOM_TYPE ||--o{ ROOM_TYPE_INVENTORY : capacity
     USER ||--o{ ROOM_ORDER : places
@@ -91,7 +90,7 @@ erDiagram
     ROOM_ORDER ||--o{ HOTEL_CUSTOMER : guests
 ```
 
-`room_type_inventory` 以房型和营业日唯一标识一行，`order_room_hold` 以订单号和营业日唯一标识一行。跨店房号可以重复，分房使用 `room_id`。支付流水通过 `transaction_id` 去重。
+`room_type_inventory` 以房型和营业日唯一标识一行，`order_room_hold` 以订单号和营业日唯一标识一行。全店房号唯一，分房使用 `room_id`。支付流水通过 `transaction_id` 去重。
 
 ## 接口与会话
 
@@ -110,16 +109,21 @@ erDiagram
 
 ## 升级与回退
 
-从原预订版本升级到三端时，按[启动说明](../README.md)检查并补充 food_order.room_order_id。点餐必须传本人的在住订单 ID，服务端从订单取得房间。历史餐单不根据房号推测门店。退款的支付状态、积分流水和库存变更由 MySQL 事务共同提交。会员余额写入通过会员行锁串行执行。
+本次改动仅适用于 M0 原始演示库。单店只保存客房和房型，公开资料从 `hotel.info` 配置读取，文件删除使用独立的 `file:delete` 权限。支付状态、积分流水和库存变更仍由 MySQL 事务共同提交。
 
-1. 备份现库和外部配置。使用已有密文数据时保留对应 AES 密钥及 IV。首次接入旧系统时先在数据库副本上验证。
-2. 若旧库只有房号预订记录，需要迁移有效订单的逐日占用明细。空库初始化脚本不能用于升级已有数据。
-3. 在启用定时任务前执行[只读对账](check-inventory.sql)。四组查询依次列出超时待支付订单、占用明细异常、库存差异、在住房间冲突。第一组可能由正常超时产生，后三组出现结果时按订单和营业日逐条核对。
-4. 同步部署前后端。旧客户端需改为向 `POST /admin/roomOrder/checkIn/{orderId}` 提交住客数组。旧会话需重新登录。
-5. 回退至按房号预订的旧版前，暂停接单并核对新增订单和支付流水。保留增量数据，避免直接用旧快照覆盖新订单。
+1. 停止前后端写入，备份现库与外部配置，保留原密钥。在独立空库恢复备份，核对全部表的行数与校验值。副本名使用 `hotel_test_` 加 32 个小写十六进制字符。
+2. 在还原副本上用 MySQL 8 批处理模式执行 [增量脚本](migrate-single-hotel.sql)。脚本要求初始两家酒店和五间样例房，无房单、保洁任务与餐饮数据。禁止使用 `--force`。任何检查失败均应停下核对，不在有业务订单的数据库上执行。
+3. 验证后，在停服且与备份一致的 `hotel_db_v2` 上执行同一脚本。以下命令使用 PowerShell 7 和 mysql 客户端的批处理模式，需在仓库根目录运行，非零退出码表示迁移未完成。
+
+~~~powershell
+Get-Content -Raw -Encoding utf8 docs/migrate-single-hotel.sql | mysql --default-character-set=utf8mb4 -h localhost -u root -p hotel_db_v2
+~~~
+
+4. 确认 25 表、35 外键，原五层两间房改为 501、502，十层 1001 至 1003 不变。执行[只读对账](check-inventory.sql)，核对用户及角色，重启单店版本并重新登录。权限缓存使用独立前缀，不清空共享 Redis。
+5. MySQL 结构变更会隐式提交。需要回退时保持停服，保留故障库和新增交易，在新空库恢复原备份，切回对应旧版本与配置。核对新增交易及库存后再恢复服务。
 
 ## 回归范围
 
-[日期测试](../hotel-server/src/test/java/com/hotel/system/booking/StayDatesTest.java) 覆盖入住和退房边界。[集成测试](../hotel-server/src/test/java/com/hotel/system/booking/BookingInventoryIT.java) 使用真实 MySQL 和 Redis，覆盖 200 线程抢 10 间房、跨夜回滚、重复取消、日库存对账、维修容量、并发分房、多人退房、餐单归属与库存返还、退款和积分回滚、派工归属、异常重派、房态恢复、分页及会话失效。
+[日期测试](../hotel-server/src/test/java/com/hotel/system/booking/StayDatesTest.java) 覆盖入住和退房边界。[集成测试](../hotel-server/src/test/java/com/hotel/system/booking/BookingInventoryIT.java) 使用真实 MySQL 和 Redis，覆盖 200 线程抢 10 间房、跨夜回滚、重复取消、日库存对账、维修容量、并发分房、多人退房、单店房号唯一性、退款和积分回滚、派工归属、异常重派、房态恢复、分页及会话失效。
 
 浏览器演示步骤见[本地演示](../README.md#本地演示)。并发测试验证库存正确性，不代表生产吞吐量。

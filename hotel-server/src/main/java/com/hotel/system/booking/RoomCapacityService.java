@@ -11,6 +11,7 @@ import com.hotel.system.service.RoomService;
 import com.hotel.system.service.RoomTypeService;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import lombok.RequiredArgsConstructor;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
@@ -59,13 +60,14 @@ public class RoomCapacityService {
         List<Long> ids = Stream.of(old == null ? null : old.getRoomTypeId(), input.getRoomTypeId())
                 .filter(Objects::nonNull).distinct().sorted().toList();
         if (ids.isEmpty()) throw new BusinessException("请选择房型");
-        for (Long id : ids) {
-            RoomType type = lockType(id);
-            if (id.equals(input.getRoomTypeId())) input.setHotelId(type.getHotelId());
-        }
+        ids.forEach(this::lockType);
         input.setIsDeleted(null);
-        if (create) rooms.save(input);
-        else rooms.updateById(input);
+        try {
+            if (create) rooms.save(input);
+            else rooms.updateById(input);
+        } catch (DuplicateKeyException ex) {
+            throw new BusinessException(409, "房号已存在");
+        }
         ids.forEach(this::refresh);
     }
 

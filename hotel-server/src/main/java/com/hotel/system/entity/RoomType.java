@@ -15,9 +15,6 @@ public class RoomType {
     @TableId(type = IdType.AUTO)
     private Long id;
 
-    //酒店ID
-    private Long hotelId;
-
     //房间类型名称
     private String typeName;
 

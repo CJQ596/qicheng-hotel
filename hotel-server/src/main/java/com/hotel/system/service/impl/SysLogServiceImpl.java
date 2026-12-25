@@ -9,7 +9,7 @@ import com.hotel.system.mapper.SysLogMapper;
 import com.hotel.system.service.SysLogService;
 import com.hotel.system.vo.LogVO;
 import org.springframework.beans.BeanUtils;
-import org.springframework.scheduling.annotation.Async;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 
@@ -21,12 +21,7 @@ import java.util.stream.Collectors;
 public class SysLogServiceImpl extends ServiceImpl<SysLogMapper, SysLog> implements SysLogService {
 
     @Override
-    @Async
-    public void saveLog(SysLog log) {
-        this.save(log);
-    }
-
-    @Override
+    @Transactional
     public void saveLogBatch(List<SysLog> logs) {
         if (logs != null && !logs.isEmpty()) {
             saveBatch(logs);

@@ -10,7 +10,6 @@ public class CleanTaskVO {
     private Long id;
 
     private Long roomId;
-    private String hotelName;
     private Integer floor;
 
     private String roomNum;

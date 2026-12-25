@@ -13,7 +13,6 @@ const emit = defineEmits<{
 
 <template>
   <el-button v-if="[2,3].includes(row.orderStatus)" link type="danger" :loading="actingId === row.id" @click="emit('refund', row)">退款</el-button>
-  <el-button v-if="[4,5].includes(row.orderStatus)" link type="primary" @click="$router.push('/dining/' + row.id)">{{ row.orderStatus === 4 ? '点餐' : '餐单' }}</el-button>
   <el-button v-if="row.orderStatus === 5" link type="primary" @click="emit('review', row)">评价</el-button>
   <el-button link type="primary" @click="emit('detail', row)">详情</el-button>
   <el-button

@@ -6,14 +6,12 @@ import { api } from '@/api/http'
 import { formatMoney } from '@/utils/format'
 import type { PageResult } from '@/types'
 
-type Item = { id?:number, name?:string, typeName?:string, hotelName?:string, price?:number,
-  hotelId?:number, roomTypeId?:number, roomNum?:string, floor?:number, status:number, area?:number,
-  bedNum?:number, address?:string, phone?:string, stock?:number, type?:string, intro?:string }
+type Item = { id?:number, typeName?:string, price?:number,
+  roomTypeId?:number, roomNum?:string, floor?:number, status:number, area?:number,
+  bedNum?:number, intro?:string }
 const config = {
   rooms: ['房间','/admin/room','/admin/operations/rooms','typeOptions'],
-  types: ['房型','/admin/roomType','/admin/roomType/page','hotelOptions'],
-  products: ['餐品','/food/product','/food/product/page',''],
-  hotels: ['酒店','/admin/hotel','/admin/operations/hotels','']
+  types: ['房型','/admin/roomType','/admin/roomType/page',''],
 }
 const kind = useRoute().path.slice(1) as keyof typeof config
 const [label, base, list, choices] = config[kind]
@@ -26,9 +24,8 @@ const draft = ref<Item>({status:1})
 const visible = ref(false)
 const busy = ref(false)
 const states = ['', '空闲', '在住', '清扫中', '维修中']
-const hotel = (r:Item) => r.hotelName || options.value.find(o => o.id === r.hotelId)?.label
 const filtered = computed(() => rows.value.filter(r =>
-  [hotel(r),r.name,r.roomNum,r.typeName].join(' ').includes(term.value.trim())))
+  [r.roomNum,r.typeName].join(' ').includes(term.value.trim())))
 async function load() {
   if (choices) options.value = await api.get('/admin/operations/' + choices)
   if (list.endsWith('/page')) {
@@ -46,15 +43,12 @@ async function save() {
   const d = draft.value
   const invalid = {
     rooms:!d.roomNum?.trim() || !d.roomTypeId || !d.floor,
-    hotels:!d.name?.trim() || !d.address?.trim() || !d.phone?.trim(),
-    types:!d.hotelId || !d.typeName?.trim() || !d.price,
-    products:!d.name?.trim() || !d.type?.trim() || !d.price || d.stock == null
+    types:!d.typeName?.trim() || !d.price,
   }
   if (invalid[kind]) { ElMessage.warning('请完整填写必填项'); return }
   busy.value = true
   try {
-    if (!d.id) await api.post(base + (kind === 'products' ? '/add' : '/save'), undefined, d)
-    else if (kind === 'hotels') await api.post(base + '/update', undefined, d)
+    if (!d.id) await api.post(base + '/save', undefined, d)
     else await api.put(base + '/update', d)
     visible.value = false
     await load()
@@ -71,11 +65,9 @@ async function save() {
   </div>
   <div class="tiles">
     <article v-for="r in filtered" :key="r.id" class="panel">
-      <small>{{ hotel(r) || r.type || r.phone }}</small>
-      <h3>{{ r.roomNum || r.typeName || r.name }}</h3>
+      <h3>{{ r.roomNum || r.typeName }}</h3>
       <p v-if="kind==='rooms'">{{ r.floor }} 层 · {{ r.typeName }}</p>
-      <p v-else-if="kind==='hotels'">{{ r.address }}</p>
-      <p v-else>{{ formatMoney(r.price) }}　{{ kind==='products' ? '库存 '+r.stock : (r.area || '—')+' ㎡' }}</p>
+      <p v-else>{{ formatMoney(r.price) }}　{{ (r.area || '—')+' ㎡' }}</p>
       <footer>
         <el-tag v-if="kind==='rooms'" :type="(['info','success','primary','warning','danger'] as const)[r.status]">{{ states[r.status] }}</el-tag>
         <el-tag v-else :type="r.status ? 'success':'info'">{{ r.status ? '已启用':'已停用' }}</el-tag>
@@ -93,22 +85,12 @@ async function save() {
         <el-form-item label="楼层"><el-input-number v-model="draft.floor" :min="1" :precision="0"/></el-form-item>
       </template>
       <template v-if="kind==='types'">
-        <el-form-item label="酒店"><el-select v-model="draft.hotelId" :disabled="!!draft.id"><el-option v-for="o in options" :key="o.id" :value="o.id" :label="o.label"/></el-select></el-form-item>
         <el-form-item label="房型名称"><el-input v-model="draft.typeName" maxlength="50"/></el-form-item>
         <el-form-item label="面积 ㎡"><el-input-number v-model="draft.area" :min="1" :precision="0"/></el-form-item>
         <el-form-item label="床位"><el-input-number v-model="draft.bedNum" :min="1" :precision="0"/></el-form-item>
       </template>
-      <el-form-item v-if="['hotels','products'].includes(kind)" label="名称"><el-input v-model="draft.name" maxlength="50"/></el-form-item>
-      <template v-if="kind==='hotels'">
-        <el-form-item label="地址"><el-input v-model="draft.address"/></el-form-item>
-        <el-form-item label="电话"><el-input v-model="draft.phone" maxlength="20"/></el-form-item>
-      </template>
-      <template v-if="kind==='products'">
-        <el-form-item label="分类"><el-input v-model="draft.type"/></el-form-item>
-        <el-form-item label="库存"><el-input-number v-model="draft.stock" :min="0" :precision="0"/></el-form-item>
-      </template>
-      <el-form-item v-if="['products','types'].includes(kind)" label="价格"><el-input-number v-model="draft.price" :min="0.01" :precision="2"/></el-form-item>
-      <el-form-item v-if="['hotels','types'].includes(kind)" label="简介"><el-input v-model="draft.intro" type="textarea"/></el-form-item>
+      <el-form-item v-if="kind==='types'" label="价格"><el-input-number v-model="draft.price" :min="0.01" :precision="2"/></el-form-item>
+      <el-form-item v-if="kind==='types'" label="简介"><el-input v-model="draft.intro" type="textarea"/></el-form-item>
       <el-form-item label="状态">
         <el-select v-model="draft.status">
           <el-option :value="1" :label="kind==='rooms' ? '空闲':'启用'"/>
@@ -122,7 +104,7 @@ async function save() {
 
 <style scoped>
 .tiles { display:grid; grid-template-columns:repeat(auto-fill,minmax(246px,1fr)); gap:16px }
-.tiles small,.tiles p { color:var(--muted) }
+.tiles p { color:var(--muted) }
 .tiles h3 { font-size:23px; margin:12px 0 }
 .tiles footer { display:flex; justify-content:space-between; border-top:1px solid #eee; padding-top:12px }
 </style>

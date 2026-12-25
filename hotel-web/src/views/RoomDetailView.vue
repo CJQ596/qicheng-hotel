@@ -141,7 +141,6 @@ onMounted(async () => {
             <h2 class="room-name">{{ detail.typeName }}</h2>
             <el-tag size="small" type="info">{{ detail.rentType || '日租' }}</el-tag>
           </div>
-          <div class="muted hotel">{{ detail.hotelName }}</div>
           <div class="meta-row">
             <span v-if="detail.area">面积 {{ detail.area }}㎡</span>
             <span v-if="detail.bedNum">{{ detail.bedNum }} 床</span>
@@ -288,9 +287,6 @@ onMounted(async () => {
   color: var(--brand);
 }
 
-.hotel {
-  margin-top: 6px;
-}
 
 .meta-row {
   display: flex;

@@ -36,6 +36,8 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 import org.springframework.test.web.servlet.MockMvc;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -100,7 +102,8 @@ class BookingInventoryIT {
             registry.add("spring.datasource.password", () -> password);
             registry.add("spring.data.redis.database", () -> 15);
             registry.add("spring.data.redis.host", () -> "localhost");
-            registry.add("spring.data.redis.port", () -> 6379);
+            registry.add("spring.data.redis.port", () -> Integer.parseInt(
+                    System.getenv().getOrDefault("HOTEL_TEST_REDIS_PORT", "6379")));
         }
         registry.add("spring.datasource.hikari.maximum-pool-size", () -> "20");
         registry.add("app.jobs.enabled", () -> false);
@@ -110,7 +113,6 @@ class BookingInventoryIT {
         registry.add("hotel.security.aes-key", () -> "MDEyMzQ1Njc4OWFiY2RlZg==");
         registry.add("hotel.security.aes-iv", () -> "MDEyMzQ1Njc4OWFiY2RlZg==");
 
-        registry.add("file.storage.type", () -> "local");
         registry.add("file.storage.local-path", () -> "target/test-uploads");
 
         // 测试里不打印 SQL，失败时只看断言
@@ -341,44 +343,6 @@ class BookingInventoryIT {
         return jdbc.queryForObject("SELECT id FROM room_order WHERE order_no=?", Long.class, number);
     }
 
-    @Autowired
-    private com.hotel.system.service.FoodOrderService dining;
-
-    @Test
-    void mealsRequireAnOwnedActiveStayAndCannotRestockTwice() {
-        Long id = book(LocalDate.now(StayDates.ZONE), 1);
-        roomOrderService.payOrder(id, userId);
-        jdbc.update("INSERT INTO food_product(name, price, stock) VALUES('测试早餐', 25, 4)");
-        Long product = jdbc.queryForObject("SELECT id FROM food_product WHERE name='测试早餐'", Long.class);
-        var item = new com.hotel.system.dto.FoodOrderItemDTO();
-        item.setProductId(product);
-        item.setCount(2);
-        var request = new com.hotel.system.dto.FoodOrderCreateDTO();
-        request.setRoomOrderId(id);
-        request.setItems(new java.util.ArrayList<>(List.of(item)));
-        try {
-            com.hotel.system.util.UserContext.setUserId(userId);
-            assertThatThrownBy(() -> dining.createOrder(request)).isInstanceOf(BusinessException.class);
-            stays.checkIn(id, List.of(new Guest("餐饮测试", "13900000001", "110000200001010001")));
-            com.hotel.system.util.UserContext.setUserId(userId + 1);
-            assertThatThrownBy(() -> dining.createOrder(request)).isInstanceOf(BusinessException.class);
-            com.hotel.system.util.UserContext.setUserId(userId);
-            dining.createOrder(request);
-            Long meal = jdbc.queryForObject("SELECT id FROM food_order WHERE room_order_id=?", Long.class, id);
-            String stock = "SELECT stock FROM food_product WHERE id=?";
-            assertThat(jdbc.queryForObject(stock, Integer.class, product)).isEqualTo(2);
-            com.hotel.system.util.UserContext.setUserId(userId + 1);
-            assertThatThrownBy(() -> dining.payOrder(meal)).isInstanceOf(BusinessException.class);
-            assertThatThrownBy(() -> dining.cancelOrder(meal)).isInstanceOf(BusinessException.class);
-            com.hotel.system.util.UserContext.setUserId(userId);
-            dining.cancelOrder(meal);
-            assertThatThrownBy(() -> dining.cancelOrder(meal)).isInstanceOf(BusinessException.class);
-            assertThat(jdbc.queryForObject(stock, Integer.class, product)).isEqualTo(4);
-        } finally {
-            com.hotel.system.util.UserContext.clear();
-        }
-    }
-
     @Test
     void refundRestoresNightsAndPointsOnlyOnce() {
         LocalDate start = LocalDate.now(StayDates.ZONE).plusDays(4);
@@ -497,6 +461,52 @@ class BookingInventoryIT {
     private com.fasterxml.jackson.databind.ObjectMapper json;
 
     @Test
+    void singleHotelCatalogAndRoomNumbers() throws Exception {
+        mvc.perform(get("/user/hotel")).andExpect(jsonPath("$.data.name").isNotEmpty())
+                .andExpect(jsonPath("$.data.id").doesNotExist());
+        mvc.perform(get("/user/roomType/list")).andExpect(jsonPath("$.data[0].typeName").isNotEmpty())
+                .andExpect(jsonPath("$.data[*].hotelId").doesNotExist())
+                .andExpect(jsonPath("$.data[*].hotelName").doesNotExist());
+        assertThatThrownBy(() -> jdbc.update(
+                "INSERT INTO room (room_type_id,room_num,floor,status) VALUES (?, '1001', 9, 1)", roomTypeId))
+                .isInstanceOf(org.springframework.dao.DuplicateKeyException.class);
+        assertThat(jdbc.queryForObject(
+                "SELECT COUNT(*) FROM permission WHERE perm_key IN ('food:manage','hotel:manage')", Integer.class))
+                .isZero();
+    }
+
+    @Autowired
+    private com.hotel.system.service.SysLogService audit;
+
+    @Test
+    void auditBatchRollsBackOnDuplicateId() {
+        var row = new com.hotel.system.entity.SysLog();
+        row.setId(900001L);
+        row.setUserId(userId);
+        row.setUsername("tester");
+        row.setOperation("批量写入测试");
+        row.setMethod("test");
+        row.setCreateTime(java.time.LocalDateTime.now());
+        assertThatThrownBy(() -> audit.saveLogBatch(List.of(row, row)))
+                .isInstanceOf(org.springframework.dao.DataAccessException.class);
+        assertThat(audit.getById(row.getId())).isNull();
+        audit.saveLogBatch(List.of(row));
+        assertThat(audit.getById(row.getId()).getOperation()).isEqualTo("批量写入测试");
+    }
+
+    @Test
+    void webHeadersAndAllowedPortalPreflight() throws Exception {
+        mvc.perform(get("/user/hotel"))
+                .andExpect(header().string("X-Content-Type-Options", "nosniff"))
+                .andExpect(header().string("X-Frame-Options", "DENY"));
+        String origin = "http://127.0.0.1:5174";
+        mvc.perform(options("/admin/operations/rooms").header("Origin", origin)
+                        .header("Access-Control-Request-Method", "GET")
+                        .header("Access-Control-Request-Headers", "authorization"))
+                .andExpect(status().isOk()).andExpect(header().string("Access-Control-Allow-Origin", origin));
+    }
+
+    @Test
     void publicCatalogAndSessionLifecycle() throws Exception {
         mvc.perform(get("/user/roomType/list")).andExpect(jsonPath("$.code").value(200));
         mvc.perform(get("/user/roomType/list").param("checkIn", "2099-01-01"))
@@ -513,6 +523,9 @@ class BookingInventoryIT {
         for (String path : List.of("/cleaner/task/my", "/admin/operations/overview", "/admin/operations/dispatch")) {
             mvc.perform(get(path).header("Authorization", "Bearer " + access)).andExpect(jsonPath("$.code").value(403));
         }
+        mvc.perform(delete("/api/file/delete").param("fileUrl", "/api/file/download/unused.png")
+                        .header("Authorization", "Bearer " + access))
+                .andExpect(jsonPath("$.code").value(403));
         mvc.perform(get("/admin/roomOrder/page").header("Authorization", "Bearer " + access))
                 .andExpect(jsonPath("$.code").value(403));
         mvc.perform(get("/user/order/page").header("Authorization", "Bearer " + refresh))
@@ -541,7 +554,7 @@ class BookingInventoryIT {
         var page = roomOrderService.pageUserOrders(userId, 1, 1, null);
         assertThat(page.getRecords()).hasSize(1);
         assertThat(page.getRecords().get(0).getId()).isEqualTo(last);
-        assertThat(page.getRecords().get(0).getHotelName()).isNotBlank();
+        assertThat(page.getRecords().get(0).getTypeName()).isNotBlank();
         assertThat(page.getTotal()).isEqualTo(jdbc.queryForObject(
                 "SELECT COUNT(*) FROM room_order WHERE user_id=?", Long.class, userId));
         assertThatThrownBy(() -> roomOrderService.pageUserOrders(userId, 1, -1, null))
@@ -614,13 +627,13 @@ class BookingInventoryIT {
     private Long createRoomTypeWithRooms(int capacity) {
         int seq = SEQ.incrementAndGet();
         String typeName = "并发测试房型-" + seq;
-        jdbc.update("INSERT INTO room_type (hotel_id, type_name, price, area, bed_num, rent_type, intro, status) " +
-                "VALUES (1, ?, 100.00, 30, 2, '日租', '压测用', 1)", typeName);
+        jdbc.update("INSERT INTO room_type (type_name, price, area, bed_num, rent_type, intro, status) " +
+                "VALUES (?, 100.00, 30, 2, '日租', '压测用', 1)", typeName);
         Long typeId = jdbc.queryForObject(
                 "SELECT id FROM room_type WHERE type_name = ?", Long.class, typeName);
         for (int i = 1; i <= capacity; i++) {
-            jdbc.update("INSERT INTO room (hotel_id, room_type_id, room_num, floor, status) " +
-                    "VALUES (1, ?, ?, ?, 1)", typeId, "T" + seq + "-" + i, 1);
+            jdbc.update("INSERT INTO room (room_type_id, room_num, floor, status) " +
+                    "VALUES (?, ?, ?, 1)", typeId, "T" + seq + "-" + i, 1);
         }
         return typeId;
     }
