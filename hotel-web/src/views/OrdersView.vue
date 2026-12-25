@@ -151,7 +151,7 @@ async function openDetail(order: OrderVO) {
   <div>
     <h2 class="page-title">我的订单</h2>
 
-    <p class="muted">请在 30 分钟内支付。入住前可申请模拟退款，入住后可在这里点餐。</p>
+    <p class="muted">请在 30 分钟内支付。入住前可申请模拟退款。</p>
     <el-tabs v-model="activeTab" class="order-tabs">
       <el-tab-pane v-for="tab in tabs" :key="tab.value" :label="tab.label" :name="tab.value" />
     </el-tabs>

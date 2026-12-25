@@ -31,7 +31,7 @@ onMounted(load)
       </div>
     </div>
   </section>
-  <p class="muted">房费按今日支付且未退款的客房订单汇总，单位为元。餐单另计。</p>
+  <p class="muted">房费按今日支付且未退款的客房订单汇总，单位为元。</p>
   <el-button type="primary" @click="$router.push('/orders')">前往前台办理入住 →</el-button>
 </template>
 

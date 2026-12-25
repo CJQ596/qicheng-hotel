@@ -107,16 +107,4 @@ public class OperationsController {
             GROUP BY u.id ORDER BY u.id DESC LIMIT 100
             """,search,search,search));
     }
-
-    @GetMapping("/meals")
-    @RequiresPerm("order:manage")
-    public R<List<Map<String, Object>>> meals() {
-        return R.success(db.queryForList("""
-            SELECT f.id,f.order_no orderNo,h.name hotelName,f.room_num roomNum,f.order_status orderStatus,
-                   f.pay_price payPrice,(SELECT GROUP_CONCAT(CONCAT(i.product_name,' × ',i.count) SEPARATOR '、')
-                   FROM food_order_item i WHERE i.order_no=f.order_no) items
-            FROM food_order f LEFT JOIN room_order o ON o.id=f.room_order_id LEFT JOIN room r ON r.id=o.room_id
-            LEFT JOIN hotel h ON h.id=r.hotel_id ORDER BY f.order_status IN (1,2) DESC,f.id DESC LIMIT 100
-            """));
-    }
 }

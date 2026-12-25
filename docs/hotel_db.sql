@@ -534,75 +534,6 @@ CREATE TABLE `collect_tag` (
 
 
 -- ============================================================================
--- 25. 点餐商品
--- ============================================================================
-CREATE TABLE `food_product` (
-  `id`          bigint        NOT NULL AUTO_INCREMENT,
-  `name`        varchar(100)  NOT NULL,
-  `price`       decimal(10,2) NOT NULL,
-  `stock`       int           NOT NULL DEFAULT 999,
-  `cover_image` varchar(255)  DEFAULT NULL,
-  `type`        varchar(50)   NOT NULL DEFAULT '零食/饮品',
-  `status`      tinyint       NOT NULL DEFAULT 1 COMMENT '1上架 0下架',
-  `create_time` datetime      NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  `update_time` datetime      NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-  `is_deleted`  tinyint       NOT NULL DEFAULT 0 COMMENT '0正常 1已删除',
-  PRIMARY KEY (`id`),
-  KEY `idx_status_type` (`status`, `type`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='点餐商品';
-
-
--- ============================================================================
--- 26. 点餐订单
---  delivery_time 已改名为 estimate_minutes（预计配送分钟数）
--- ============================================================================
-CREATE TABLE `food_order` (
-  `id`               bigint        NOT NULL AUTO_INCREMENT,
-  `order_no`         varchar(50)   NOT NULL,
-  `user_id`          bigint        NOT NULL,
-  `room_order_id`    bigint DEFAULT NULL COMMENT '关联在住订单',
-  `room_num`         varchar(20)   NOT NULL,
-  `total_price`      decimal(10,2) NOT NULL COMMENT '原价',
-  `pay_price`        decimal(10,2) NOT NULL COMMENT '实付',
-  `pay_status`       tinyint       NOT NULL DEFAULT 0 COMMENT '0未支付 1已支付',
-  `order_status`     tinyint       NOT NULL DEFAULT 0 COMMENT '0待支付 1待接单 2配送中 3已送达 4已取消',
-  `customer_name`    varchar(30)   DEFAULT NULL,
-  `customer_phone`   varchar(20)   DEFAULT NULL,
-  `pay_time`         datetime      DEFAULT NULL,
-  `estimate_minutes` int           NOT NULL DEFAULT 15 COMMENT '预计配送分钟数',
-  `create_time`      datetime      NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  `update_time`      datetime      NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `uk_order_no` (`order_no`),
-  KEY `idx_user_time` (`user_id`, `create_time`),
-  KEY `idx_status_time` (`order_status`, `create_time`),
-  CONSTRAINT `fk_food_order_user` FOREIGN KEY (`user_id`)
-    REFERENCES `user` (`id`) ON DELETE RESTRICT ON UPDATE CASCADE
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='点餐订单';
-
-
--- ============================================================================
--- 27. 点餐订单明细（商品信息以快照为准，商品删除不影响历史）
--- ============================================================================
-CREATE TABLE `food_order_item` (
-  `id`            bigint        NOT NULL AUTO_INCREMENT,
-  `order_no`      varchar(50)   NOT NULL,
-  `product_id`    bigint        DEFAULT NULL COMMENT '商品删除后置空，快照仍保留',
-  `product_name`  varchar(100)  NOT NULL COMMENT '下单时名称快照',
-  `product_price` decimal(10,2) NOT NULL COMMENT '下单时单价快照',
-  `count`         int           NOT NULL DEFAULT 1,
-  `create_time`   datetime      NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  PRIMARY KEY (`id`),
-  KEY `idx_order_no` (`order_no`),
-  KEY `idx_product` (`product_id`),
-  CONSTRAINT `fk_item_order` FOREIGN KEY (`order_no`)
-    REFERENCES `food_order` (`order_no`) ON DELETE CASCADE ON UPDATE CASCADE,
-  CONSTRAINT `fk_item_product` FOREIGN KEY (`product_id`)
-    REFERENCES `food_product` (`id`) ON DELETE SET NULL ON UPDATE CASCADE
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='点餐订单明细';
-
-
--- ============================================================================
 -- 28. 保洁任务
 --  status: 1待分配 2已分配 3进行中 4已完成 5异常
 -- ============================================================================
@@ -680,17 +611,17 @@ INSERT INTO `role` (`id`, `role_name`, `remark`) VALUES
 (1, '超级管理员', '拥有全部权限'),
 (2, '前台操作员', '订单办理、房态查看'),
 (3, '保洁人员',   '清扫任务'),
-(4, '运营管理员', '商品、评论、统计');
+(4, '运营管理员', '房型、评论、统计');
 
 -- 权限分组（parent_id = 0）
 INSERT INTO `permission` (`id`, `perm_name`, `perm_key`, `parent_id`) VALUES
 (1, '系统管理',   'system',  0),
 (2, '酒店与房型', 'hotel',   0),
 (3, '订单与支付', 'order',   0),
-(4, '餐饮与保洁', 'service', 0),
+(4, '保洁管理', 'service', 0),
 (5, '评论社区',   'comment', 0);
 
--- 叶子权限：与代码中 @RequiresPerm 的 14 个 key 一一对应
+-- 叶子权限：与代码中 @RequiresPerm 的 13 个 key 一一对应
 INSERT INTO `permission` (`id`, `perm_name`, `perm_key`, `parent_id`) VALUES
 (6,  '用户管理',     'system:user:manage',   1),
 (7,  '角色权限管理', 'system:role:manage',   1),
@@ -702,7 +633,6 @@ INSERT INTO `permission` (`id`, `perm_name`, `perm_key`, `parent_id`) VALUES
 (13, '订单管理',     'order:manage',         3),
 (14, '支付管理',     'payment:manage',       3),
 (15, '住客管理',     'customer:manage',      3),
-(16, '餐饮管理',     'food:manage',          4),
 (17, '保洁任务管理', 'clean:task:manage',    4),
 (19, '我的保洁任务', 'clean:task:my',        4),
 (20, '评论管理',     'comment:manage',       5);
@@ -720,4 +650,4 @@ INSERT INTO `role_permission` (`role_id`, `perm_id`) VALUES (3, 19);
 
 -- 运营管理员
 INSERT INTO `role_permission` (`role_id`, `perm_id`) VALUES
-(4, 12), (4, 16), (4, 20);
+(4, 12), (4, 20);

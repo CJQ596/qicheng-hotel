@@ -75,7 +75,7 @@ knife4j:
   enable: true
   openapi:
     title: 栖程酒店 API
-    description: 酒店预定、点餐、权限
+    description: 客房预订、保洁、权限
     email: 3084418590@qq.com
     concat: JossanNine
     version: 1.0.0

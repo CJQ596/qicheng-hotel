@@ -10,8 +10,6 @@ export const pages: StaffPage[] = [
   { path:'/cleaning', label:'保洁调度', permission:'clean:task:manage', component:() => import('./views/Dispatch.vue') },
   { path:'/hotels', label:'酒店管理', permission:'hotel:manage', component:catalog },
   { path:'/types', label:'房型管理', permission:'room:type:manage', component:catalog },
-  { path:'/products', label:'餐品管理', permission:'food:manage', component:catalog },
-  { path:'/meals', label:'送餐订单', permission:'order:manage', component:operations },
   { path:'/reviews', label:'住客评价', permission:'comment:manage', component:operations },
   { path:'/members', label:'会员积分', permission:'system:points:manage', component:operations },
   { path:'/accounts', label:'账号管理', permission:'system:user:manage', component:operations },
