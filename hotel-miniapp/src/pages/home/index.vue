@@ -1,12 +1,16 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { onPullDownRefresh, onShow } from '@dcloudio/uni-app'
+import { demoEnabled } from '../../api/auth'
+import { useSession } from '../../stores/session'
+import { openLogin, returnToTab } from '../../platform/navigation'
 import StayPicker from '../../components/StayPicker.vue'
 import RoomCard from '../../components/RoomCard.vue'
 import { loadHotel, loadRooms, type Hotel, type Room, type Sort } from '../../api/rooms'
 import { resource } from '../../utils/resource'
 import { oneNight, todayInShanghai, validStay, type Stay } from '../../utils/stay'
 
+const session = useSession()
 const stay = ref(oneNight(todayInShanghai()))
 const sort = ref<Sort>('price_asc')
 const { data: hotel, error: hotelError, refresh: fetchHotel } = resource<Hotel>()
@@ -47,7 +51,13 @@ function contact() {
   <view class="home">
     <view class="hero">
       <image src="/static/shanghai.svg" class="sky" mode="scaleToFill" />
-      <view class="brand">{{ hotel?.name || '栖程酒店' }}</view>
+      <view class="brand">
+        {{ hotel?.name || '栖程酒店' }}
+        <text v-if="demoEnabled && !session.checking" class="account-link"
+          @tap="session.user || session.canRetry ? returnToTab('me') : openLogin('home')">
+          {{ session.user || session.canRetry ? '我的' : '登录' }}
+        </text>
+      </view>
       <view v-if="hotel" class="contact">
         <view>{{ hotel.address }}</view>
         <view v-if="hotel.phone" class="phone" @tap="contact">
@@ -81,7 +91,8 @@ function contact() {
 .hero { position: relative; overflow: hidden; background: #123d36; color: #fff; height: 297rpx; }
 .sky { position: absolute; width: 420rpx; height: 270rpx; right: 0; top: 0; }
 .brand, .contact { position: relative; margin-left: 40rpx; }
-.brand { padding-top: 35rpx; font: bold 53rpx/1.3 "Songti SC", "SimSun", serif; letter-spacing: 5rpx; }
+.brand { display: flex; align-items: center; padding-top: 35rpx; font: bold 53rpx/1.3 "Songti SC", "SimSun", serif; letter-spacing: 5rpx; }
+.account-link { margin-left: 18rpx; border: 1rpx solid #f5d79e99; border-radius: 40rpx; padding: 8rpx 20rpx; color: #f5d79e; font: 25rpx/1.3 sans-serif; letter-spacing: 0; }
 .contact { font-size: 25rpx; margin-top: 14rpx; line-height: 1.6; color: #f2eee2; }
 .phone { display: inline-block; color: #f5d79e; padding: 8rpx 0; letter-spacing: 1rpx; }
 .receiver { margin-right: 6rpx; }

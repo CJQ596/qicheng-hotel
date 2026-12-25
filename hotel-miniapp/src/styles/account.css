@@ -1,0 +1,9 @@
+.account { position: relative; margin: -86rpx 32rpx 0; padding-bottom: calc(48rpx + env(safe-area-inset-bottom)); }
+.account .panel { background: white; padding: 42rpx 36rpx; border-radius: 28rpx; box-shadow: 0 12rpx 36rpx #213d350d; }
+.account .title { font-size: 40rpx; font-weight: 650; overflow-wrap: anywhere; }
+.account .description { font-size: 26rpx; color: #62746b; margin-top: 14rpx; line-height: 1.6; }
+.account .warning { color: #994717; margin-top: 24rpx; font-size: 26rpx; }
+.account button { font-size: 30rpx; line-height: 92rpx; border-radius: 46rpx; margin-top: 32rpx; color: #174c3e; background: #eff5f0; }
+.account button::after { border: none; }
+.account .primary { color: white; background: #174c3e; }
+.account .secondary { background: transparent; margin-top: 12rpx; }

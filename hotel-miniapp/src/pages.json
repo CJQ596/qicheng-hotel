@@ -4,12 +4,36 @@
       "path": "pages/home/index",
       "style": {
         "navigationBarTitleText": "在线查房",
-        "navigationBarBackgroundColor": "#123d36",
-        "navigationBarTextStyle": "white",
         "enablePullDownRefresh": true,
         "backgroundColor": "#123d36",
         "backgroundTextStyle": "light"
       }
-    }
-  ]
+    },
+    { "path": "pages/me/index", "style": { "navigationBarTitleText": "我的" } },
+    { "path": "pages/login/index", "style": { "navigationBarTitleText": "手机号登录" } }
+  ],
+  "globalStyle": {
+    "navigationBarBackgroundColor": "#123d36",
+    "navigationBarTextStyle": "white"
+  },
+  "tabBar": {
+    "color": "#727d77",
+    "selectedColor": "#125641",
+    "backgroundColor": "#ffffff",
+    "borderStyle": "white",
+    "list": [
+      {
+        "pagePath": "pages/home/index",
+        "text": "订房",
+        "iconPath": "static/bed.png",
+        "selectedIconPath": "static/bed-active.png"
+      },
+      {
+        "pagePath": "pages/me/index",
+        "text": "我的",
+        "iconPath": "static/person.png",
+        "selectedIconPath": "static/person-active.png"
+      }
+    ]
+  }
 }
