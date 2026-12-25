@@ -15,7 +15,7 @@ export class ApiError extends Error {
 
 type Options = {
   method: 'GET' | 'POST'
-  data?: Record<string, string> | string
+  data?: Record<string, string | number> | string
   header?: Record<string, string>
 }
 

@@ -11,6 +11,10 @@ export function openLogin(from: Tab | 'confirm') {
 }
 
 export function returnToTab(from: unknown) {
+  if (from === 'orders') {
+    uni.switchTab({ url: '/pages/orders/index' })
+    return
+  }
   if (from === 'confirm') {
     const pages = getCurrentPages()
     if (pages[pages.length - 2]?.route === 'pkg-booking/confirm') {

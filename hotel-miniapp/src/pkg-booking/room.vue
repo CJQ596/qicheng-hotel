@@ -48,7 +48,7 @@ onShow(load)
   </view>
 </template>
 <style>
-@import './booking.css';
+@import '../styles/booking.css';
 .detail { padding-bottom: calc(160rpx + env(safe-area-inset-bottom)); }
 .daily { margin-top: 22rpx; }
 </style>

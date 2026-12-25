@@ -9,6 +9,7 @@
         "backgroundTextStyle": "light"
       }
     },
+    { "path": "pages/orders/index", "style": { "navigationBarTitleText": "我的订单", "enablePullDownRefresh": true } },
     { "path": "pages/me/index", "style": { "navigationBarTitleText": "我的" } },
     { "path": "pages/login/index", "style": { "navigationBarTitleText": "手机号登录" } }
   ],
@@ -16,7 +17,8 @@
     "root": "pkg-booking",
     "pages": [
       { "path": "room", "style": { "navigationBarTitleText": "房型详情" } },
-      { "path": "confirm", "style": { "navigationBarTitleText": "确认预订" } }
+      { "path": "confirm", "style": { "navigationBarTitleText": "确认预订" } },
+      { "path": "order", "style": { "navigationBarTitleText": "订单详情" } }
     ]
   }],
   "globalStyle": {
@@ -34,6 +36,12 @@
         "text": "订房",
         "iconPath": "static/bed.png",
         "selectedIconPath": "static/bed-active.png"
+      },
+      {
+        "pagePath": "pages/orders/index",
+        "text": "订单",
+        "iconPath": "static/orders.png",
+        "selectedIconPath": "static/orders-active.png"
       },
       {
         "pagePath": "pages/me/index",
