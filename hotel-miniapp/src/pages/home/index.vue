@@ -64,7 +64,7 @@ function contact() {
       </view>
       <view v-if="loading" class="notice">正在查询可订房型…</view>
       <view v-else-if="error" class="notice">
-        <view>{{ error }}</view>
+        <view>{{ error === '请求失败' ? '连接失败，请检查网络后重试' : error }}</view>
         <button class="retry" @tap="refreshRooms">重新查房</button>
       </view>
       <view v-else-if="!rooms?.length" class="notice">暂无上架房型</view>
