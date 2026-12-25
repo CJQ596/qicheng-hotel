@@ -1,0 +1,27 @@
+# 构建与依赖
+target/
+node_modules/
+dist/
+*.log
+
+# 编辑器与本机工具
+.idea/
+.vscode/
+*.iml
+*.ipr
+*.iws
+.claude/
+.workbuddy/
+
+# 环境与私有配置
+.env
+.env.*
+!.env.example
+*.local
+application-local.yml
+application-local.yaml
+application-dev.yml
+application-dev.yaml
+
+# 运行时文件
+uploads/

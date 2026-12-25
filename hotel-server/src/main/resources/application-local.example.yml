@@ -1,0 +1,17 @@
+# 复制到 hotel-server/config/application-local.yml，由 Spring Boot 在运行时加载
+server:
+  address: 127.0.0.1
+jwt:
+  secret: ${JWT_SECRET}
+hotel:
+  security:
+    aes-key: ${AES_KEY}
+    aes-iv: ${AES_IV}
+spring:
+  datasource:
+    password: ${DB_PASSWORD}
+app:
+  demo:
+    enabled: true
+  auth:
+    demo-code: "123456"
