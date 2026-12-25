@@ -8,7 +8,6 @@ export const pages: StaffPage[] = [
   { path:'/rooms', label:'实时房态', permission:'room:manage', component:catalog },
   { path:'/inventory', label:'房量日历', permission:'room:type:manage', component:() => import('./views/Inventory.vue') },
   { path:'/cleaning', label:'保洁调度', permission:'clean:task:manage', component:() => import('./views/Dispatch.vue') },
-  { path:'/hotels', label:'酒店管理', permission:'hotel:manage', component:catalog },
   { path:'/types', label:'房型管理', permission:'room:type:manage', component:catalog },
   { path:'/reviews', label:'住客评价', permission:'comment:manage', component:operations },
   { path:'/members', label:'会员积分', permission:'system:points:manage', component:operations },

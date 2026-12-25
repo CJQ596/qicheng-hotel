@@ -39,37 +39,23 @@ public class OperationsController {
         return R.success(metrics);
     }
 
-    @GetMapping("/hotels")
-    @RequiresPerm("hotel:manage")
-    public R<List<Map<String, Object>>> hotels() {
-        return R.success(db.queryForList("""
-            SELECT id,name,address,phone,intro,star,status FROM hotel WHERE is_deleted=0 ORDER BY id
-            """));
-    }
-
     @GetMapping("/typeOptions")
     @RequiresPerm("room:manage")
     public R<List<Map<String, Object>>> typeOptions() {
         return R.success(db.queryForList("""
-            SELECT t.id,CONCAT(h.name,' · ',t.type_name) label
-            FROM room_type t JOIN hotel h ON h.id=t.hotel_id WHERE t.is_deleted=0 AND h.is_deleted=0
+            SELECT t.id,t.type_name label
+            FROM room_type t WHERE t.is_deleted=0
             """));
-    }
-
-    @GetMapping("/hotelOptions")
-    @RequiresPerm("room:type:manage")
-    public R<List<Map<String, Object>>> hotelOptions() {
-        return R.success(db.queryForList("SELECT id,name label FROM hotel WHERE is_deleted=0 ORDER BY id"));
     }
 
     @GetMapping("/rooms")
     @RequiresPerm("room:manage")
     public R<List<Map<String, Object>>> rooms() {
         return R.success(db.queryForList("""
-            SELECT r.id,r.room_type_id roomTypeId,h.name hotelName,t.type_name typeName,
+            SELECT r.id,r.room_type_id roomTypeId,t.type_name typeName,
                    r.room_num roomNum,r.floor,r.status
-            FROM room r JOIN room_type t ON t.id=r.room_type_id JOIN hotel h ON h.id=r.hotel_id
-            WHERE r.is_deleted=0 ORDER BY h.id,r.floor,r.room_num
+            FROM room r JOIN room_type t ON t.id=r.room_type_id
+            WHERE r.is_deleted=0 ORDER BY r.floor,r.room_num
             """));
     }
 
@@ -77,10 +63,10 @@ public class OperationsController {
     @RequiresPerm("clean:task:manage")
     public R<Map<String, Object>> dispatch() {
         var rooms = db.queryForList("""
-            SELECT r.id,CONCAT(h.name,' · ',r.room_num) label FROM room r JOIN hotel h ON h.id=r.hotel_id
+            SELECT r.id,CONCAT(r.floor,' 层 · ',r.room_num) label FROM room r
             WHERE r.is_deleted=0 AND r.status IN (1,3)
               AND NOT EXISTS (SELECT 1 FROM clean_task c WHERE c.room_id=r.id AND c.status<>4)
-            ORDER BY h.id,r.room_num
+            ORDER BY r.room_num
             """);
         return R.success(Map.of("rooms", rooms, "staff", directory.list()));
     }

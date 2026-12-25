@@ -3,9 +3,7 @@ import com.hotel.system.common.BusinessException;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.hotel.system.common.R;
-import com.hotel.system.entity.Hotel;
 import com.hotel.system.entity.RoomType;
-import com.hotel.system.service.HotelService;
 import com.hotel.system.service.RoomInventoryService;
 import com.hotel.system.service.RoomTypeService;
 import com.hotel.system.vo.RoomAvailabilityVO;
@@ -25,7 +23,6 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.stream.Collectors;
 
 @Tag(name = "用户端-房型浏览")
 @RestController
@@ -34,9 +31,6 @@ public class UserRoomTypeController {
 
     @Autowired
     private RoomTypeService roomTypeService;
-
-    @Autowired
-    private HotelService hotelService;
 
     @Autowired
     private RoomInventoryService roomInventoryService;
@@ -65,19 +59,13 @@ public class UserRoomTypeController {
         List<RoomType> typeList = roomTypeService.list(wrapper);
         List<RoomTypeVO> voList = new ArrayList<>();
 
-        // 批量查酒店名称
-        Map<Long, String> hotelNameMap = buildHotelNameMap(typeList);
-
         // 带日期时按真实日库存算可订量；不带日期时退化为可售房间总数
-        typeList.removeIf(type -> !hotelNameMap.containsKey(type.getHotelId()));
         Map<Long, Integer> remainMap = roomInventoryService.minRemainBatch(
                 typeList.stream().map(RoomType::getId).toList(), checkIn, checkOut);
 
         for (RoomType type : typeList) {
             RoomTypeVO vo = new RoomTypeVO();
             vo.setId(type.getId());
-            vo.setHotelId(type.getHotelId());
-            vo.setHotelName(hotelNameMap.getOrDefault(type.getHotelId(), ""));
             vo.setTypeName(type.getTypeName());
             vo.setPrice(type.getPrice());
             vo.setArea(type.getArea());
@@ -105,11 +93,7 @@ public class UserRoomTypeController {
 
         RoomTypeDetailVO vo = new RoomTypeDetailVO();
 
-        Hotel hotel = hotelService.getById(type.getHotelId());
-        vo.setHotelName(hotel != null ? hotel.getName() : "");
-
         vo.setId(type.getId());
-        vo.setHotelId(type.getHotelId());
         vo.setTypeName(type.getTypeName());
         vo.setPrice(type.getPrice());
         vo.setArea(type.getArea());
@@ -118,9 +102,6 @@ public class UserRoomTypeController {
         vo.setCoverImage(type.getCoverImage());
         vo.setIntro(type.getIntro());
 
-        if (hotel == null || !Integer.valueOf(1).equals(hotel.getStatus())) {
-            throw new BusinessException(404, "酒店暂停营业");
-        }
         if (checkIn != null || checkOut != null) {
             RoomAvailabilityVO availability = roomInventoryService.availability(id, checkIn, checkOut);
             vo.setAvailableCount(availability.getMinAvailable());
@@ -146,23 +127,7 @@ public class UserRoomTypeController {
         if (type == null || !Integer.valueOf(1).equals(type.getStatus())) {
             throw new BusinessException(404, "房型不存在或已下架");
         }
-        Hotel hotel = hotelService.getById(type.getHotelId());
-        if (hotel == null || !Integer.valueOf(1).equals(hotel.getStatus())) {
-            throw new BusinessException(404, "酒店暂停营业");
-        }
         return R.success(roomInventoryService.availability(roomTypeId, checkIn, checkOut));
     }
 
-    private Map<Long, String> buildHotelNameMap(List<RoomType> typeList) {
-        List<Long> hotelIds = typeList.stream()
-                .map(RoomType::getHotelId)
-                .distinct()
-                .collect(Collectors.toList());
-        if (hotelIds.isEmpty()) {
-            return Map.of();
-        }
-        List<Hotel> hotels = hotelService.listByIds(hotelIds);
-        return hotels.stream().filter(hotel -> Integer.valueOf(1).equals(hotel.getStatus()))
-                .collect(Collectors.toMap(Hotel::getId, Hotel::getName));
-    }
 }

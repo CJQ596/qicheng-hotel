@@ -151,13 +151,12 @@ public class CleanTaskServiceImpl extends ServiceImpl<CleanTaskMapper, CleanTask
         });
         String placeholders = String.join(",", Collections.nCopies(tasks.size(), "?"));
         db.query("""
-            SELECT c.id,r.floor,h.name,u.username FROM clean_task c JOIN room r ON c.room_id=r.id
-            JOIN hotel h ON h.id=r.hotel_id LEFT JOIN user u ON u.id=c.cleaner_id
+            SELECT c.id,r.floor,u.username FROM clean_task c JOIN room r ON c.room_id=r.id
+            LEFT JOIN user u ON u.id=c.cleaner_id
             WHERE c.id IN (""" + placeholders + ")", rs -> {
                 CleanTaskVO view = views.get(rs.getLong(1));
                 view.setFloor(rs.getInt(2));
-                view.setHotelName(rs.getString(3));
-                view.setCleanerName(rs.getString(4));
+                view.setCleanerName(rs.getString(3));
             }, views.keySet().toArray());
         return tasks.stream().map(t -> views.get(t.getId())).toList();
     }

@@ -47,7 +47,7 @@ async function submit(task?:Task) {
   </div>
   <p class="muted">退房自动生成任务。异常任务核实后可重新派工，完成清扫后房间恢复空闲。</p>
   <el-table :data="data?.records || []" empty-text="暂无保洁任务">
-    <el-table-column prop="hotelName" label="酒店" min-width="145"/>
+    <el-table-column prop="floor" label="楼层" width="80"/>
     <el-table-column prop="roomNum" label="房号" width="86"/>
     <el-table-column prop="statusDesc" label="状态" width="94"/>
     <el-table-column prop="cleanerName" label="负责人" min-width="110"/>

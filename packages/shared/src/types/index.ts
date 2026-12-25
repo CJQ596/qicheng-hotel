@@ -29,20 +29,13 @@ export interface LoginResult {
 }
 
 export interface HotelInfo {
-  id: number
   name: string
-  address?: string | null
-  phone?: string | null
-  coverImage?: string | null
-  intro?: string | null
-  star?: string | null
-  status?: number
+  address: string
+  phone: string
 }
 
 export interface RoomTypeVO {
   id: number
-  hotelId: number
-  hotelName: string
   typeName: string
   price: number
   area?: number | null
@@ -84,7 +77,6 @@ export interface RoomVO {
 }
 
 export interface OrderVO {
-  hotelName?: string | null
   id: number
   orderNo: string
   userId: number
@@ -119,7 +111,6 @@ export interface OrderDetailVO extends OrderVO {
 
 export interface AdminOrderVO {
   roomNum?: string
-  hotelName?: string
   typeName?: string
   id: number
   orderNo: string

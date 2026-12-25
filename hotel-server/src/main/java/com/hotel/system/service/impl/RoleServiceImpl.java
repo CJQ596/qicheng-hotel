@@ -37,7 +37,7 @@ public class RoleServiceImpl extends ServiceImpl<RoleMapper, Role> implements Ro
     private final UserRoleMapper userRoleMapper;
     private final RedisUtil redisUtil;
 
-    private static final String ROLE_PERM_CACHE_PREFIX = "role:perm:";
+    private static final String ROLE_PERM_CACHE_PREFIX = "role:perm:single:";
     private static final long CACHE_TTL_SECONDS = 1800; // 30 min
 
     @Override

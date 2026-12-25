@@ -15,7 +15,6 @@ defineEmits<{ (e: 'select'): void }>()
         <span class="room-name">{{ room.typeName }}</span>
         <el-tag size="small" type="info">{{ room.rentType || '日租' }}</el-tag>
       </div>
-      <div class="room-hotel">{{ room.hotelName }}</div>
       <div class="room-meta">
         <span v-if="room.area">{{ room.area }}㎡</span>
         <span v-if="room.bedNum">{{ room.bedNum }} 床</span>
@@ -62,11 +61,6 @@ defineEmits<{ (e: 'select'): void }>()
   font-weight: 600;
 }
 
-.room-hotel {
-  margin-top: 6px;
-  color: var(--muted);
-  font-size: 13px;
-}
 
 .room-meta {
   display: flex;

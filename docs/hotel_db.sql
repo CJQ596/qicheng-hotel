@@ -3,29 +3,12 @@
 SET NAMES utf8mb4;
 SET TIME_ZONE = '+08:00';
 
-CREATE TABLE `hotel` (
-  `id`          bigint       NOT NULL AUTO_INCREMENT,
-  `name`        varchar(100) NOT NULL COMMENT '酒店名称',
-  `address`     varchar(255) NOT NULL COMMENT '地址',
-  `phone`       varchar(20)  NOT NULL COMMENT '酒店电话',
-  `cover_image` varchar(255) DEFAULT NULL,
-  `intro`       text         COMMENT '简介',
-  `star`        varchar(20)  DEFAULT NULL COMMENT '星级描述',
-  `status`      tinyint      NOT NULL DEFAULT 1 COMMENT '1营业 0停业',
-  `create_time` datetime     NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  `update_time` datetime     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-  `is_deleted`  tinyint      NOT NULL DEFAULT 0 COMMENT '0正常 1已删除',
-  PRIMARY KEY (`id`),
-  KEY `idx_status` (`status`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='酒店';
-
 
 -- ============================================================================
--- 2. 房型
+-- 1. 房型
 -- ============================================================================
 CREATE TABLE `room_type` (
   `id`          bigint        NOT NULL AUTO_INCREMENT,
-  `hotel_id`    bigint        NOT NULL,
   `type_name`   varchar(50)   NOT NULL,
   `price`       decimal(10,2) NOT NULL COMMENT '门市价（元/晚）',
   `area`        int           DEFAULT NULL COMMENT '面积 ㎡',
@@ -38,40 +21,35 @@ CREATE TABLE `room_type` (
   `update_time` datetime      NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   `is_deleted`  tinyint       NOT NULL DEFAULT 0 COMMENT '0正常 1已删除',
   PRIMARY KEY (`id`),
-  KEY `idx_hotel_status` (`hotel_id`, `status`),
-  CONSTRAINT `fk_room_type_hotel` FOREIGN KEY (`hotel_id`)
-    REFERENCES `hotel` (`id`) ON DELETE RESTRICT ON UPDATE CASCADE
+  KEY `idx_status` (`status`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='房型';
 
 
 -- ============================================================================
--- 3. 房间（物理房间）
+-- 2. 房间（物理房间）
 --
 --  status 仅表示「此刻的物理状态」，不表示「是否被预订」。
 --  千万不要用 room.status 表达预订占用 —— 那会让一间房被未来的订单永久锁死。
 -- ============================================================================
 CREATE TABLE `room` (
   `id`           bigint      NOT NULL AUTO_INCREMENT,
-  `hotel_id`     bigint      NOT NULL,
   `room_type_id` bigint      NOT NULL,
-  `room_num`     varchar(20) NOT NULL COMMENT '房号，同酒店内唯一',
+  `room_num`     varchar(20) NOT NULL COMMENT '房号，全店唯一',
   `floor`        int         NOT NULL,
   `status`       tinyint     NOT NULL DEFAULT 1 COMMENT '物理状态 1空闲 2已入住 3清扫中 4维修中',
   `create_time`  datetime    NOT NULL DEFAULT CURRENT_TIMESTAMP,
   `update_time`  datetime    NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   `is_deleted`   tinyint     NOT NULL DEFAULT 0 COMMENT '0正常 1已删除',
   PRIMARY KEY (`id`),
-  UNIQUE KEY `uk_hotel_room` (`hotel_id`, `room_num`),
+  UNIQUE KEY `uk_room_num` (`room_num`),
   KEY `idx_type_status` (`room_type_id`, `status`),
-  CONSTRAINT `fk_room_hotel` FOREIGN KEY (`hotel_id`)
-    REFERENCES `hotel` (`id`) ON DELETE RESTRICT ON UPDATE CASCADE,
   CONSTRAINT `fk_room_type` FOREIGN KEY (`room_type_id`)
     REFERENCES `room_type` (`id`) ON DELETE RESTRICT ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='房间实体（物理房间）';
 
 
 -- ============================================================================
--- 4. 房型按日库存  ★核心表
+-- 3. 房型按日库存  ★核心表
 --
 --  一天一行。下单时对区间内每一天执行条件更新：
 --
@@ -99,7 +77,7 @@ CREATE TABLE `room_type_inventory` (
 
 
 -- ============================================================================
--- 5. 用户
+-- 4. 用户
 --
 --  不设 role 列。角色一律通过 user_role 关联，避免"两套真源"打架。
 -- ============================================================================
@@ -120,7 +98,7 @@ CREATE TABLE `user` (
 
 
 -- ============================================================================
--- 6. 实名认证（1:1 用户）
+-- 5. 实名认证（1:1 用户）
 --  verify_status: 1未认证 2已认证 3审核中
 --  id_card_no 必须是 AES 密文
 -- ============================================================================
@@ -143,7 +121,7 @@ CREATE TABLE `user_identity` (
 
 
 -- ============================================================================
--- 7. 角色
+-- 6. 角色
 -- ============================================================================
 CREATE TABLE `role` (
   `id`          bigint       NOT NULL AUTO_INCREMENT,
@@ -157,7 +135,7 @@ CREATE TABLE `role` (
 
 
 -- ============================================================================
--- 8. 权限（树形）
+-- 7. 权限（树形）
 --  perm_key 必须与代码 @RequiresPerm 的值完全一致
 -- ============================================================================
 CREATE TABLE `permission` (
@@ -173,7 +151,7 @@ CREATE TABLE `permission` (
 
 
 -- ============================================================================
--- 9. 用户-角色
+-- 8. 用户-角色
 -- ============================================================================
 CREATE TABLE `user_role` (
   `id`      bigint NOT NULL AUTO_INCREMENT,
@@ -190,7 +168,7 @@ CREATE TABLE `user_role` (
 
 
 -- ============================================================================
--- 10. 角色-权限
+-- 9. 角色-权限
 -- ============================================================================
 CREATE TABLE `role_permission` (
   `id`      bigint NOT NULL AUTO_INCREMENT,
@@ -207,7 +185,7 @@ CREATE TABLE `role_permission` (
 
 
 -- ============================================================================
--- 11. 房间订单
+-- 10. 房间订单
 --
 --  order_status: 1待支付 2已支付待确认 3已确认 4入住中 5已完成 6已取消 7已退款
 --  pay_status:   0未支付 1已支付 2已退款
@@ -248,7 +226,7 @@ CREATE TABLE `room_order` (
 
 
 -- ============================================================================
--- 12. 订单按日占用明细  ★核心表
+-- 11. 订单按日占用明细  ★核心表
 --
 --  一行 = 一个订单占用某房型的某一天。退订按行回滚 booked，
 --  天然支持"订 1 晚"与"订 3 晚"的差异，也天然支持任意日期区间。
@@ -270,7 +248,7 @@ CREATE TABLE `order_room_hold` (
 
 
 -- ============================================================================
--- 13. 支付流水
+-- 12. 支付流水
 --
 --  允许一个订单多条记录（支付失败重试、部分退款）。
 --  status: 0未支付 1已支付 2已退款（注意不是"1待支付"）
@@ -302,7 +280,7 @@ CREATE TABLE `payment` (
 
 
 -- ============================================================================
--- 14. 入住顾客登记
+-- 13. 入住顾客登记
 --
 --  一个订单可登记多位住客（家庭/团组），故不设 uk_order_no。
 --  customer_id_card 一律密文，与 user_identity 保持同等保护级别。
@@ -331,7 +309,7 @@ CREATE TABLE `hotel_customer` (
 
 
 -- ============================================================================
--- 15. 会员等级
+-- 14. 会员等级
 -- ============================================================================
 CREATE TABLE `member_level` (
   `id`          bigint       NOT NULL AUTO_INCREMENT,
@@ -344,7 +322,7 @@ CREATE TABLE `member_level` (
 
 
 -- ============================================================================
--- 16. 用户会员
+-- 15. 用户会员
 -- ============================================================================
 CREATE TABLE `user_member` (
   `id`           bigint   NOT NULL AUTO_INCREMENT,
@@ -364,7 +342,7 @@ CREATE TABLE `user_member` (
 
 
 -- ============================================================================
--- 17. 积分流水（只增不改）
+-- 16. 积分流水（只增不改）
 --  type: 1订单获得 2兑换消耗 3年度过期 4退款退回(增加)
 --  注意：4 是"退回"，points 为正数
 -- ============================================================================
@@ -384,7 +362,7 @@ CREATE TABLE `points_record` (
 
 
 -- ============================================================================
--- 18. 优惠券
+-- 17. 优惠券
 -- ============================================================================
 CREATE TABLE `coupon` (
   `id`          bigint        NOT NULL AUTO_INCREMENT,
@@ -404,7 +382,7 @@ CREATE TABLE `coupon` (
 
 
 -- ============================================================================
--- 19. 评论
+-- 18. 评论
 --  一单一评；删除用 is_deleted，status 表示是否被隐藏
 -- ============================================================================
 CREATE TABLE `comment` (
@@ -433,7 +411,7 @@ CREATE TABLE `comment` (
 
 
 -- ============================================================================
--- 20. 评论回复 / 追评
+-- 19. 评论回复 / 追评
 -- ============================================================================
 CREATE TABLE `comment_reply` (
   `id`            bigint       NOT NULL AUTO_INCREMENT,
@@ -454,7 +432,7 @@ CREATE TABLE `comment_reply` (
 
 
 -- ============================================================================
--- 21. 评论点赞
+-- 20. 评论点赞
 -- ============================================================================
 CREATE TABLE `comment_like` (
   `id`          bigint   NOT NULL AUTO_INCREMENT,
@@ -472,7 +450,7 @@ CREATE TABLE `comment_like` (
 
 
 -- ============================================================================
--- 22. 评论举报
+-- 21. 评论举报
 -- ============================================================================
 CREATE TABLE `comment_report` (
   `id`            bigint       NOT NULL AUTO_INCREMENT,
@@ -499,7 +477,7 @@ CREATE TABLE `comment_report` (
 
 
 -- ============================================================================
--- 23. 收藏
+-- 22. 收藏
 -- ============================================================================
 CREATE TABLE `collect` (
   `id`           bigint      NOT NULL AUTO_INCREMENT,
@@ -519,7 +497,7 @@ CREATE TABLE `collect` (
 
 
 -- ============================================================================
--- 24. 收藏标签
+-- 23. 收藏标签
 -- ============================================================================
 CREATE TABLE `collect_tag` (
   `id`          bigint      NOT NULL AUTO_INCREMENT,
@@ -534,7 +512,7 @@ CREATE TABLE `collect_tag` (
 
 
 -- ============================================================================
--- 28. 保洁任务
+-- 24. 保洁任务
 --  status: 1待分配 2已分配 3进行中 4已完成 5异常
 -- ============================================================================
 CREATE TABLE `clean_task` (
@@ -560,7 +538,7 @@ CREATE TABLE `clean_task` (
 
 
 -- ============================================================================
--- 29. 操作日志（不建外键：日志必须在用户删除后仍可追溯）
+-- 25. 操作日志（不建外键：日志必须在用户删除后仍可追溯）
 -- ============================================================================
 CREATE TABLE `sys_log` (
   `id`             bigint       NOT NULL AUTO_INCREMENT,
@@ -584,22 +562,17 @@ CREATE TABLE `sys_log` (
 --                            初 始 化 数 据
 -- ============================================================================
 
-INSERT INTO `hotel` (`id`, `name`, `address`, `phone`, `intro`, `star`, `status`) VALUES
-(1, '星辰大酒店', '上海市浦东新区张江路 188 号', '021-88888888', '高端商务型酒店，近地铁 2 号线', '五星级', 1),
-(2, '云栖精品酒店', '杭州市西湖区文三路 66 号', '0571-66666666', '湖畔精品酒店，适合休闲出行', '四星级', 1);
+INSERT INTO `room_type` (`id`, `type_name`, `price`, `area`, `bed_num`, `rent_type`, `intro`, `status`) VALUES
+(1, '高级大床房', 328.00, 25, 1, '日租', '25㎡ · 1.8m 大床 · 含双早', 1),
+(2, '豪华双床房', 428.00, 32, 2, '日租', '32㎡ · 两张 1.2m 床 · 含双早', 1),
+(3, '湖景大床房', 298.00, 22, 1, '日租', '22㎡ · 落地窗观湖', 1);
 
-INSERT INTO `room_type` (`id`, `hotel_id`, `type_name`, `price`, `area`, `bed_num`, `rent_type`, `intro`, `status`) VALUES
-(1, 1, '高级大床房', 328.00, 25, 1, '日租', '25㎡ · 1.8m 大床 · 含双早', 1),
-(2, 1, '豪华双床房', 428.00, 32, 2, '日租', '32㎡ · 两张 1.2m 床 · 含双早', 1),
-(3, 2, '湖景大床房', 298.00, 22, 1, '日租', '22㎡ · 落地窗观湖', 1);
-
--- 两家酒店都有 1001 / 1002 房号：验证 uk_hotel_room 生效
-INSERT INTO `room` (`hotel_id`, `room_type_id`, `room_num`, `floor`, `status`) VALUES
-(1, 1, '1001', 10, 1),
-(1, 1, '1002', 10, 1),
-(1, 2, '1003', 10, 1),
-(2, 3, '1001', 5, 1),
-(2, 3, '1002', 5, 1);
+INSERT INTO `room` (`room_type_id`, `room_num`, `floor`, `status`) VALUES
+(1, '1001', 10, 1),
+(1, '1002', 10, 1),
+(2, '1003', 10, 1),
+(3, '501', 5, 1),
+(3, '502', 5, 1);
 
 INSERT INTO `member_level` (`id`, `level_name`, `need_points`, `discount`) VALUES
 (1, '普通会员', 0,    1.00),
@@ -616,7 +589,7 @@ INSERT INTO `role` (`id`, `role_name`, `remark`) VALUES
 -- 权限分组（parent_id = 0）
 INSERT INTO `permission` (`id`, `perm_name`, `perm_key`, `parent_id`) VALUES
 (1, '系统管理',   'system',  0),
-(2, '酒店与房型', 'hotel',   0),
+(2, '客房管理',   'room',   0),
 (3, '订单与支付', 'order',   0),
 (4, '保洁管理', 'service', 0),
 (5, '评论社区',   'comment', 0);
@@ -627,7 +600,7 @@ INSERT INTO `permission` (`id`, `perm_name`, `perm_key`, `parent_id`) VALUES
 (7,  '角色权限管理', 'system:role:manage',   1),
 (8,  '操作日志',     'system:log:manage',    1),
 (9,  '积分管理',     'system:points:manage', 1),
-(10, '酒店管理',     'hotel:manage',         2),
+(10, '文件删除',     'file:delete',          1),
 (11, '房间管理',     'room:manage',          2),
 (12, '房型管理',     'room:type:manage',     2),
 (13, '订单管理',     'order:manage',         3),

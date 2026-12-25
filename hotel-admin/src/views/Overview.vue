@@ -16,7 +16,7 @@ onMounted(load)
 
 <template>
   <section class="actions">
-    <b>全部门店</b><span class="muted">今日前台工作</span><el-button size="small" @click="load">刷新</el-button>
+    <b>本店</b><span class="muted">今日前台工作</span><el-button size="small" @click="load">刷新</el-button>
   </section>
   <section v-if="data" class="metrics">
     <article v-for="(value,name) in {'今日待入住':data.arrivals,'当前在住':data.staying,'今日待退房':data.departures,'今日有效房费':formatMoney(data.revenue)}" :key="name" class="panel">

@@ -100,7 +100,8 @@ class BookingInventoryIT {
             registry.add("spring.datasource.password", () -> password);
             registry.add("spring.data.redis.database", () -> 15);
             registry.add("spring.data.redis.host", () -> "localhost");
-            registry.add("spring.data.redis.port", () -> 6379);
+            registry.add("spring.data.redis.port", () -> Integer.parseInt(
+                    System.getenv().getOrDefault("HOTEL_TEST_REDIS_PORT", "6379")));
         }
         registry.add("spring.datasource.hikari.maximum-pool-size", () -> "20");
         registry.add("app.jobs.enabled", () -> false);
@@ -459,6 +460,21 @@ class BookingInventoryIT {
     private com.fasterxml.jackson.databind.ObjectMapper json;
 
     @Test
+    void singleHotelCatalogAndRoomNumbers() throws Exception {
+        mvc.perform(get("/user/hotel")).andExpect(jsonPath("$.data.name").isNotEmpty())
+                .andExpect(jsonPath("$.data.id").doesNotExist());
+        mvc.perform(get("/user/roomType/list")).andExpect(jsonPath("$.data[0].typeName").isNotEmpty())
+                .andExpect(jsonPath("$.data[*].hotelId").doesNotExist())
+                .andExpect(jsonPath("$.data[*].hotelName").doesNotExist());
+        assertThatThrownBy(() -> jdbc.update(
+                "INSERT INTO room (room_type_id,room_num,floor,status) VALUES (?, '1001', 9, 1)", roomTypeId))
+                .isInstanceOf(org.springframework.dao.DuplicateKeyException.class);
+        assertThat(jdbc.queryForObject(
+                "SELECT COUNT(*) FROM permission WHERE perm_key IN ('food:manage','hotel:manage')", Integer.class))
+                .isZero();
+    }
+
+    @Test
     void publicCatalogAndSessionLifecycle() throws Exception {
         mvc.perform(get("/user/roomType/list")).andExpect(jsonPath("$.code").value(200));
         mvc.perform(get("/user/roomType/list").param("checkIn", "2099-01-01"))
@@ -503,7 +519,7 @@ class BookingInventoryIT {
         var page = roomOrderService.pageUserOrders(userId, 1, 1, null);
         assertThat(page.getRecords()).hasSize(1);
         assertThat(page.getRecords().get(0).getId()).isEqualTo(last);
-        assertThat(page.getRecords().get(0).getHotelName()).isNotBlank();
+        assertThat(page.getRecords().get(0).getTypeName()).isNotBlank();
         assertThat(page.getTotal()).isEqualTo(jdbc.queryForObject(
                 "SELECT COUNT(*) FROM room_order WHERE user_id=?", Long.class, userId));
         assertThatThrownBy(() -> roomOrderService.pageUserOrders(userId, 1, -1, null))
@@ -576,13 +592,13 @@ class BookingInventoryIT {
     private Long createRoomTypeWithRooms(int capacity) {
         int seq = SEQ.incrementAndGet();
         String typeName = "并发测试房型-" + seq;
-        jdbc.update("INSERT INTO room_type (hotel_id, type_name, price, area, bed_num, rent_type, intro, status) " +
-                "VALUES (1, ?, 100.00, 30, 2, '日租', '压测用', 1)", typeName);
+        jdbc.update("INSERT INTO room_type (type_name, price, area, bed_num, rent_type, intro, status) " +
+                "VALUES (?, 100.00, 30, 2, '日租', '压测用', 1)", typeName);
         Long typeId = jdbc.queryForObject(
                 "SELECT id FROM room_type WHERE type_name = ?", Long.class, typeName);
         for (int i = 1; i <= capacity; i++) {
-            jdbc.update("INSERT INTO room (hotel_id, room_type_id, room_num, floor, status) " +
-                    "VALUES (1, ?, ?, ?, 1)", typeId, "T" + seq + "-" + i, 1);
+            jdbc.update("INSERT INTO room (room_type_id, room_num, floor, status) " +
+                    "VALUES (?, ?, ?, 1)", typeId, "T" + seq + "-" + i, 1);
         }
         return typeId;
     }

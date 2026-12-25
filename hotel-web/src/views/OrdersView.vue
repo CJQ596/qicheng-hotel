@@ -158,7 +158,7 @@ async function openDetail(order: OrderVO) {
 
     <div v-loading="loading" class="mobile-orders">
       <article v-for="row in orders" :key="row.id">
-        <header><strong>{{ row.hotelName }} · {{ row.typeName }}</strong>
+        <header><strong>{{ row.typeName }}</strong>
           <el-tag :type="orderStatusType(row.orderStatus)">{{ orderStatusLabel(row.orderStatus) }}</el-tag>
         </header>
         <p>{{ row.checkIn }} 至 {{ row.checkOut }} · {{ row.days }} 晚</p>
@@ -239,7 +239,6 @@ async function openDetail(order: OrderVO) {
               {{ orderStatusLabel(detail.orderStatus) }}
             </el-tag>
           </el-descriptions-item>
-          <el-descriptions-item label="酒店">{{ detail.hotelName || '-' }}</el-descriptions-item>
           <el-descriptions-item label="房型">{{ detail.typeName || '-' }}</el-descriptions-item>
           <el-descriptions-item label="房间">{{ detail.roomNum || ([6,7].includes(detail.orderStatus) ? '—' : '入住时分配') }}</el-descriptions-item>
           <el-descriptions-item label="日期">

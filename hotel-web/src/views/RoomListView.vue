@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ElDatePicker } from 'element-plus'
-import { computed, ref, watch } from 'vue'
+import { ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { dateAt, dateError, disableOutsideWindow } from '@/utils/stay'
 import { getRoomTypes } from '@/api/room'
@@ -12,9 +12,6 @@ const router = useRouter()
 const rooms = ref<RoomTypeVO[]>([])
 const loading = ref(false)
 const sort = ref('price_asc')
-const hotel = ref('')
-const hotels = computed(() => [...new Set(rooms.value.map(room => room.hotelName))])
-const results = computed(() => rooms.value.filter(room => !hotel.value || hotel.value === room.hotelName))
 const dateRange = ref<[string, string]>([
   String(route.query.checkIn || dateAt(1)), String(route.query.checkOut || dateAt(2))
 ])
@@ -63,12 +60,6 @@ function openDetail(room: RoomTypeVO) {
           start-placeholder="入住" end-placeholder="退房" value-format="YYYY-MM-DD"
           :disabled-date="disableOutsideWindow" :clearable="false" style="width: 100%" />
       </label>
-      <label>入住酒店
-        <el-select v-model="hotel" placeholder="全部酒店" clearable>
-          <el-option label="全部酒店" value="" />
-          <el-option v-for="name in hotels" :key="name" :label="name" :value="name" />
-        </el-select>
-      </label>
       <label>排序方式
         <el-select v-model="sort">
           <el-option label="价格从低到高" value="price_asc" />
@@ -77,10 +68,10 @@ function openDetail(room: RoomTypeVO) {
       </label>
       <el-button type="primary" :loading="loading" @click="loadRooms">查询余房</el-button>
     </div>
-    <div class="results"><strong>房型列表</strong> · {{ results.length }} 种</div>
+    <div class="results"><strong>房型列表</strong> · {{ rooms.length }} 种</div>
     <div v-loading="loading" class="room-grid-wrap">
-      <div v-if="results.length" class="room-grid">
-        <RoomCard v-for="room in results" :key="room.id" :room="room" @select="openDetail(room)" />
+      <div v-if="rooms.length" class="room-grid">
+        <RoomCard v-for="room in rooms" :key="room.id" :room="room" @select="openDetail(room)" />
       </div>
       <el-empty v-else-if="!loading" :description="error || '暂无可预订房型'" />
     </div>
@@ -94,7 +85,7 @@ h1 { color: var(--brand); font: bold 36px var(--display); margin: 8px 0 0; }
 .muted, .results { font-size: 14px; }
 .toolbar {
   display: grid;
-  grid-template-columns: minmax(270px, 1.6fr) 1fr 1fr 128px;
+  grid-template-columns: minmax(270px, 1.6fr) 1fr 128px;
   align-items: end;
   gap: 20px;
   background: white;

@@ -6,6 +6,10 @@ jwt:
 
 # AES 加密配置（密钥来自 local profile 或环境变量）
 hotel:
+  info:
+    name: ${HOTEL_NAME:栖程酒店}
+    address: ${HOTEL_ADDRESS:上海市浦东新区张江路 188 号}
+    phone: ${HOTEL_PHONE:021-88888888}
   security:
     aes-key: ${AES_KEY}
     aes-iv: ${AES_IV}

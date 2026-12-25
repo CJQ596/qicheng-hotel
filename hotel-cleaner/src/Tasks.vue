@@ -49,7 +49,7 @@ async function act(task:Task, action:'accept'|'finish'|'error') {
     if (!answer) return
     body = { taskId:task.id, errorDesc:answer.value.trim() }
   }
-  if (action === 'finish' && !await ElMessageBox.confirm(task.hotelName + ' ' + task.roomNum + ' 已清扫并检查完毕？确认后前台可以再次分房。','完成清扫',{
+  if (action === 'finish' && !await ElMessageBox.confirm(task.floor + ' 层 ' + task.roomNum + ' 已清扫并检查完毕？确认后前台可以再次分房。','完成清扫',{
     confirmButtonText:'确认完成',cancelButtonText:'继续清扫'
   }).catch(() => false)) return
   busy.value = true
@@ -78,7 +78,6 @@ async function act(task:Task, action:'accept'|'finish'|'error') {
   <p v-if="failed" role="alert">未能加载任务，请点刷新重试。</p>
   <el-empty v-else-if="result?.total===0" :description="history ? '暂无完成记录':'暂无'+active+'任务'"/>
   <article v-for="task in result?.records" :key="task.id">
-    <strong>{{ task.hotelName }}</strong>
     <h2>{{ task.roomNum }} <small>房　·　{{ task.floor }} 层</small></h2>
     <p>{{ history ? '完成' : task.startTime ? '开始':'分配' }}时间　{{ (task.finishTime || task.startTime || task.assignTime || task.createTime).replace('T',' ') }}</p>
     <p v-if="task.errorDesc" class="reason">异常记录　{{ task.errorDesc }}</p>

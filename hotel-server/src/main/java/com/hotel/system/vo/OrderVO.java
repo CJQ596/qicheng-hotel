@@ -17,7 +17,6 @@ public class OrderVO {
     private String phone;
     private Long roomTypeId;
     private String typeName;
-    private String hotelName;
     private LocalDateTime updateTime;
     private Long roomId;
     private String roomNum;
