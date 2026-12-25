@@ -36,6 +36,8 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 import org.springframework.test.web.servlet.MockMvc;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -474,6 +476,18 @@ class BookingInventoryIT {
     }
 
     @Test
+    void webHeadersAndAllowedPortalPreflight() throws Exception {
+        mvc.perform(get("/user/hotel"))
+                .andExpect(header().string("X-Content-Type-Options", "nosniff"))
+                .andExpect(header().string("X-Frame-Options", "DENY"));
+        String origin = "http://127.0.0.1:5174";
+        mvc.perform(options("/admin/operations/rooms").header("Origin", origin)
+                        .header("Access-Control-Request-Method", "GET")
+                        .header("Access-Control-Request-Headers", "authorization"))
+                .andExpect(status().isOk()).andExpect(header().string("Access-Control-Allow-Origin", origin));
+    }
+
+    @Test
     void publicCatalogAndSessionLifecycle() throws Exception {
         mvc.perform(get("/user/roomType/list")).andExpect(jsonPath("$.code").value(200));
         mvc.perform(get("/user/roomType/list").param("checkIn", "2099-01-01"))
@@ -490,6 +504,9 @@ class BookingInventoryIT {
         for (String path : List.of("/cleaner/task/my", "/admin/operations/overview", "/admin/operations/dispatch")) {
             mvc.perform(get(path).header("Authorization", "Bearer " + access)).andExpect(jsonPath("$.code").value(403));
         }
+        mvc.perform(delete("/api/file/delete").param("fileUrl", "/api/file/download/unused.png")
+                        .header("Authorization", "Bearer " + access))
+                .andExpect(jsonPath("$.code").value(403));
         mvc.perform(get("/admin/roomOrder/page").header("Authorization", "Bearer " + access))
                 .andExpect(jsonPath("$.code").value(403));
         mvc.perform(get("/user/order/page").header("Authorization", "Bearer " + refresh))

@@ -7,6 +7,7 @@ import org.springframework.security.config.annotation.web.configuration.EnableWe
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.web.SecurityFilterChain;
 
+/** 保留 HTTP 防火墙、响应头与跨域预检。业务认证和授权由 WebConfig 中的拦截器处理。 */
 @Configuration
 @EnableWebSecurity
 public class SecurityConfig {
