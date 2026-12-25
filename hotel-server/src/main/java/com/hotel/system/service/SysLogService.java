@@ -10,8 +10,6 @@ import java.util.List;
 
 public interface SysLogService extends IService<SysLog> {
 
-    void saveLog(SysLog log);
-
     void saveLogBatch(List<SysLog> logs);
 
     Page<LogVO> pageLogs(PageQuery pageQuery, String username, String startTime, String endTime);

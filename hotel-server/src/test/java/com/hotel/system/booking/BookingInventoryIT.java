@@ -475,6 +475,25 @@ class BookingInventoryIT {
                 .isZero();
     }
 
+    @Autowired
+    private com.hotel.system.service.SysLogService audit;
+
+    @Test
+    void auditBatchRollsBackOnDuplicateId() {
+        var row = new com.hotel.system.entity.SysLog();
+        row.setId(900001L);
+        row.setUserId(userId);
+        row.setUsername("tester");
+        row.setOperation("批量写入测试");
+        row.setMethod("test");
+        row.setCreateTime(java.time.LocalDateTime.now());
+        assertThatThrownBy(() -> audit.saveLogBatch(List.of(row, row)))
+                .isInstanceOf(org.springframework.dao.DataAccessException.class);
+        assertThat(audit.getById(row.getId())).isNull();
+        audit.saveLogBatch(List.of(row));
+        assertThat(audit.getById(row.getId()).getOperation()).isEqualTo("批量写入测试");
+    }
+
     @Test
     void webHeadersAndAllowedPortalPreflight() throws Exception {
         mvc.perform(get("/user/hotel"))
