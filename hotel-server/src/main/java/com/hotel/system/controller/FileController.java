@@ -20,7 +20,6 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.io.File;
 import java.io.IOException;
-import java.net.URI;
 import java.nio.file.Files;
 import java.util.Arrays;
 import java.util.HashSet;
@@ -111,13 +110,6 @@ public class FileController {
 
         // 本地存储：直接读取文件返回
         File file = fileStorageService.resolveFile(relativePath);
-        if (file == null) {
-            // 对象存储：重定向到公网地址
-            HttpHeaders headers = new HttpHeaders();
-            headers.setLocation(URI.create(fileStorageService.getAccessUrl(relativePath)));
-            return new ResponseEntity<>(headers, HttpStatus.MOVED_PERMANENTLY);
-        }
-
         if (!file.exists() || !file.isFile()) {
             return ResponseEntity.status(HttpStatus.NOT_FOUND).body("文件不存在");
         }

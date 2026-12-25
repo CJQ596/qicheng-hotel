@@ -111,7 +111,6 @@ class BookingInventoryIT {
         registry.add("hotel.security.aes-key", () -> "MDEyMzQ1Njc4OWFiY2RlZg==");
         registry.add("hotel.security.aes-iv", () -> "MDEyMzQ1Njc4OWFiY2RlZg==");
 
-        registry.add("file.storage.type", () -> "local");
         registry.add("file.storage.local-path", () -> "target/test-uploads");
 
         // 测试里不打印 SQL，失败时只看断言

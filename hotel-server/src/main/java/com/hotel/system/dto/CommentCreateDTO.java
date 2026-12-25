@@ -31,6 +31,6 @@ public class CommentCreateDTO {
     @Schema(description = "评分 1-5", example = "5")
     private Integer score;
 
-    @Schema(description = "图片URL列表（OSS上传后返回的URL）")
+    @Schema(description = "图片URL列表（上传后返回的URL）")
     private List<String> images;
 }
