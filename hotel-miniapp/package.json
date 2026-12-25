@@ -13,6 +13,7 @@
     "@dcloudio/uni-components": "3.0.0-5030920261208003",
     "@dcloudio/uni-mp-weixin": "3.0.0-5030920261208003",
     "dayjs": "1.11.13",
+    "pinia": "2.1.7",
     "vue": "3.4.21"
   },
   "devDependencies": {
