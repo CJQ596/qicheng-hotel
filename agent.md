@@ -1,54 +1,47 @@
 # 栖程酒店 V2 · 会话交接
 
-每次接手先读本文和 [小程序迁移方案](docs/miniapp-migration.md)，再核对实际文件、Git 状态和用户本次要求。迁移方案第二节和 docs/refactor/ 记录此前的状态，M0 结果见下文。
+每次接手先读本文和 [小程序迁移方案](docs/miniapp-migration.md)，再核对实际文件、Git 状态和用户本次要求。docs/refactor/ 为历史记录，单店版本以当前代码、实际连接和下文为准。
 
 ## 目标和已确认决策
 
 - 工作区为 D:\Javac\hotel-ai-v2。D:\Javac\hotel-refactor 是旧版本，勿混用启动目录、配置和历史。
-- M0 环境准备已完成。一个微信小程序、一个 AppID、住客主入口，保洁放普通分包。有权限的双角色用户可切换入口。保留 Spring Boot、独立 PC Web 管理端和原住客 Web、保洁 H5 作为对照。首版不做 AI、真实支付或推送。
-- 用户偏好先看方案、目录和依赖，确认后分阶段实现、验证和提交。微信开发者工具已安装，用户已扫码登录。AppID、开发权限和真机条件未核验。仍未创建小程序工程，M0 未改业务代码。
+- M0 与单体酒店重构已完成。一个微信小程序、一个 AppID、住客主入口，保洁放普通分包。有权限的双角色用户可切换入口。保留 Spring Boot、独立 PC Web 管理端和原住客 Web、保洁 H5 作为对照。首版不做 AI、真实支付或推送。
+- 用户偏好先看方案、目录和依赖，确认后分阶段实现、验证和提交。微信开发者工具已安装，用户已扫码登录。AppID、开发权限和真机条件未核验。仍未创建小程序工程，用户本轮要求先不做小程序。
 
-## Git 基线与分支
+## Git 与协作约定
 
-- 新仓库 [CJQ596/qicheng-hotel](https://github.com/CJQ596/qicheng-hotel)，origin 为 https://github.com/CJQ596/qicheng-hotel.git 。本次 git ls-remote 成功，未返回分支或标签。V2 独立初始化，不继承旧仓库历史。根提交 `8a9e5c1` 保存后端、Web 三端及原工作区基线。本次交接提交为 `docs: 记录 M0 环境验证和分支约定`，用 `git log -2 --oneline` 核对。仅本地提交，未推送，未验证远端写权限。
-- `main` 为稳定分支，`develop` 为日常开发分支。M0 交接后两者指向同一提交，当前在 `develop`。后续从 develop 按需创建功能分支，验证后合回 develop，稳定版本再合入 main。未提前创建功能分支。
-- 功能分支按用户指定命名，依次为 `feature/miniapp-init`、`feature/miniapp-auth`、`feature/miniapp-booking`、`feature/miniapp-member`、`feature/miniapp-cleaner`、`feature/admin-refactor`。本次没有开展管理端重构。发布与推送另行确认。
+- [CJQ596/qicheng-hotel](https://github.com/CJQ596/qicheng-hotel) 独立历史，原始基线 `8a9e5c1`，M0 交接 `d5981c5`。三个分支均已推送，GitHub 默认展示 main。main 暂留在 M0，不能直接用旧代码连接单店数据库。
+- 开发从 develop 分支开始。此次分支 `refactor/single-hotel`，验证后合回 develop。新功能使用 feature/，重构使用 refactor/。用户要求每次新建分支或提交后报告分支、提交及同步状态，并同步推送到 origin。不要强推，不自行发布稳定版本。
+- 本轮提交依次为 `e2c1e4d` 增量迁移、`0a689cd` 删除餐饮、`4d99527` 单店模型、`a9009cc` 依赖精简、`d209496` 安全回归、`a2326a3` 菜单与单店资料、`cfbd6ab` 日志事务及后续文档与模板更新。接手先运行 `git status -sb`、`git branch -vv`、`git log -10 --oneline` 核实实际分支和最新提交。
 
-## M0 本机环境与启动
+## 单体酒店重构
 
-- 只改了 [V2 私有配置](hotel-server/config/application-local.yml) 中的 JDBC 库名、Redis 逻辑库和 app.jobs.enabled，按字段比对确认其他值不变。数据库凭据、JWT、AES 和演示验证码沿用原文件。该文件受 .gitignore 忽略，未进入版本库。勿打印、提交或复制密钥到客户端。后端公共默认值仍指向旧库 hotel_ai_v2 和 Redis 0，缺少私有配置时不要直接启动。
-- MySQL 8.0.46，localhost:3306/hotel_db_v2。已初始化，禁止重复导入 docs/hotel_db.sql。旧库 hotel_db、hotel_ai_v2 未改动。只读复核 29 表、40 外键、2 酒店、3 房型、5 间房。三端验证后有 3 个用户、2 条角色关联、0 房单、0 保洁任务。docs/check-inventory.sql 前后四项对账均无异常。
-- Redis 在 WSL Ubuntu，localhost:6379。0、14、15 已有数据，15 也是 scripts/test-local.ps1 使用的库。选择原先为空且无其他连接的逻辑库 2。已核对 RedissonConfig 与 Spring Data Redis 读取 spring.data.redis.database，实测登录和退出时客户端连接均在 2，退出后剩两条限时权限缓存。未清库。逻辑库共用实例，不做全局清理。
-- 本机 local 配置显式设置 app.jobs.enabled=false。启动条件报告确认 TaskSchedule 未加载，暂停超时未支付订单关闭、年末积分过期及评论点赞同步。需测自动超时前先复核隔离及开关。保留本地演示登录，服务只监听回环地址，不暴露公网。
-- Windows PowerShell，JDK 17.0.1、Maven 3.9.4、Node 22.22.3、npm 10.9.8。启动前先查 Git 状态、端口和实际配置。WSL 可能在空闲时退出，可单独打开 `wsl.exe -d Ubuntu` 并保持该终端，用 `redis-cli -n 2 ping` 核对；若服务未启动，在 Ubuntu 中运行 `sudo service redis-server start`。再从 Windows 确认 127.0.0.1:6379 可达。
-- 在 V2 根目录分终端运行 `mvn -pl hotel-server spring-boot:run` 和 `npm.cmd run dev:all`。后端 127.0.0.1:8080，住客 5173、管理 5174、保洁 5175。Web 通过 /gateway 代理。使用独立浏览器上下文，避免旧登录态。验证结束已释放上述四个应用端口并结束本次 WSL 保活进程，未主动停止共享服务。
+- 移除餐品管理、送餐订单、住客点餐及多酒店管理。后台 11 个页面按业务分组。房型、订单、保洁和库存无需酒店 ID，楼层和全店唯一房号标识客房。保留入住登记 hotel_customer。GET /user/hotel 只读 hotel.info 中的名称、地址和电话，后两项沿用原第一家酒店的示例资料。文件删除使用 file:delete，默认只分配给超级管理员。
+- 移除 Redisson、阿里云 OSS、FastJSON、未使用的 Spring Cache 配置及单条异步日志入口。保留本地上传、Spring Data Redis 会话与权限缓存、JWT、BCrypt、Knife4j 和 Spring Security 的 HTTP 防火墙、响应头与跨域处理。日志批次使用事务，日志参数只收集数值标识。
+- [单店增量迁移](docs/migrate-single-hotel.sql)已应用于 hotel_db_v2。禁止重跑，禁止再次导入 docs/hotel_db.sql。修改前已将整库和 SHA-256 校验文件保存在本机用户目录 qicheng-backups 下，已验证还原副本全部 29 张表的校验值。回退需恢复到新空库并使用匹配的代码与配置，见 [升级与回退](docs/architecture.md#升级与回退)。两个旧库不变，勿覆盖。
+- MySQL 8.0.46，localhost:3306/hotel_db_v2。现有 25 表、35 外键、3 房型、5 间房（501、502、1001、1002、1003）。迁移验收时 3 个用户、2 条角色关联、0 房单、0 保洁任务，四项对账均无异常。新库初始化与迁移后结构、角色、权限和房间一致。
 
-## M0 验证与账号
+## 本机启动与验证
 
-按用户要求保留下列本地虚构账号。通过住客 Web 自动注册，按 README.md 首次授权 SQL 仅为管理员授予超级管理员，再由管理端「账号管理」为保洁员分配角色。验证码仅从本机私有配置 app.auth.demo-code 读取。
+- 私有配置 hotel-server/config/application-local.yml 受 Git 忽略，本次未改动。密钥、数据库密码和验证码只从本地配置读取。模板 application-local.example.yml 指向单店演示库，逻辑库 2，任务关闭。公共 application.yaml 仍有旧库默认值，启动前必须确认使用 local 配置。保持 app.jobs.enabled=false，超时关单、年末积分过期及评论点赞同步均暂停。不要向公网开放本地演示登录。
+- Redis 在 WSL Ubuntu 的 localhost:6379，V2 独占逻辑库 2。不能清空共享实例。若 WSL 已退出，运行 `wsl.exe -d Ubuntu` 并保持终端，用 `redis-cli -n 2 ping` 核对。必要时执行 `sudo service redis-server start`。
+- Windows PowerShell，JDK 17、Maven 3.9.4、Node 22.22.3、npm 10.9.8。核对端口后，在根目录分终端执行 `mvn -pl hotel-server spring-boot:run` 和 `npm.cmd run dev:all`。本轮已恢复本机演示服务，后端 127.0.0.1:8080，Web 经 /gateway 代理。后续会话需复核进程。旧浏览器会话需退出再登录。
 
 | 入口 | 演示账号 | 验证结果 |
 |---|---|---|
 | 住客 Web | 13800002001 | 普通住客，无员工权限。查房返回 3 个房型，打开详情、登录回到我的订单 |
-| 管理 Web | 13800002002 | 超级管理员，19 项权限。经营概览、账号搜索、保洁授权成功 |
+| 管理 Web | 13800002002 | 超级管理员，18 项权限。经营概览、账号搜索、保洁授权成功 |
 | 保洁 H5 | 13800002003 | 保洁人员，仅 clean:task:my。本人任务、刷新、完成记录均返回正常空列表 |
 
-- `mvn -pl hotel-server clean test` 通过 StayDatesTest 2 项。Spring Boot local 启动成功，实测连接池使用 hotel_db_v2，GET /user/roomType/list 业务码 200。核对角色关联、权限数与 Redis 会话变化。
-- `npm.cmd run build` 含 vue-tsc 类型检查，三端均构建成功。Playwright 使用本机 Chrome 独立上下文验证上述页面、未登录拦截、登录和退出，最终复测无页面异常或本地 HTTP 错误。
-- 未跑 BookingInventoryIT、完整预订到退房派工闭环、跨员工和跨店校验。未验证小程序构建、模拟器、真机、微信登录及支付。未部署。原 docs/refactor/PROGRESS.md 末尾已有空行，基线检查提示一处格式问题，原文件保留。
+- `npm.cmd run build` 含类型检查和三端构建，全部通过。使用暂存区独立副本运行 scripts/test-local.ps1，临时 MySQL 库和独立 Redis 6392 的逻辑库 15，17 项集成测试和 2 项单元测试通过。覆盖并发库存、取消退款、跨夜回滚、角色和任务归属、异常重派、会话、跨域、响应头、文件权限及日志事务。临时实例已停止。不要在已有数据的 Redis 15 上直接运行测试。
+- 通过 Playwright 在隔离还原库完成三端流程。住客预订、模拟支付、前台办理 501 入住和退房、自动建任务、派工、保洁接单和完成、前台确认空闲，全部成功。11 个管理页面访问正常。副本已清理，实际演示库已核对真实查房、三个账号登录退出和权限。未验证小程序、真机、真实支付或生产部署。
 
 ## 下次第一步
 
-核对 `git status -sb`、`git log -2 --oneline`、`git branch -avv` 和 origin。从 develop 开始 M1。先展示独立 uni-app CLI + Vue 3 + TypeScript 工程设计、依赖兼容性、路由、接口映射、登录流程、权限边界与验收清单，按用户确认范围实施。沿用 packages/shared/src 内可复用的纯逻辑，单独处理平台请求和存储。小程序使用独立 API 根地址，真机 localhost 指向手机。
-
-M1 仅验收无需登录的真实查房、3 个房型、日期切换、门店筛选、无房及断网重试。微信工具导入实际 mp-weixin 编译产物。后续住客交易、会员和保洁按迁移方案分期。保洁分包不承担授权，后端继续校验 clean:task:my、本人归属和派工权限 clean:task:manage。
+先听取用户下一项要求。若确认开始 M1，从 develop 创建或续用 feature/miniapp-init，先展示 uni-app CLI + Vue 3 + TypeScript 工程设计、依赖、路由、接口映射、角色边界和验收清单。仅做单店资料和真实查房，覆盖三个房型、日期切换、无房和断网重试。微信工具应导入实际 mp-weixin 编译产物。小程序不复用 Web 的 /gateway 代理。
 
 ## 当用户说“更新agent.md”
 
 直接在项目根目录更新本文件，无需用户重复背景。先读旧内容、检查本会话修改及实际状态，保留仍有效的约束，替换过时信息。不要把计划写成已完成。
 
-每次更新都应包含当前目标与已确认决策、本次完成事项及关键文件、实际分支和提交或无 Git 状态、执行过的验证与未测范围、风险和待确认项、下次第一步。敏感值只记录配置位置。将下面的开场白改为符合最新进度的一段话。保存并核对后，在回复中给出文件链接和同一段可以直接复制到新会话的开场白。单独更新交接文档不代表需要启动、部署或推送项目。
-
-## 下次会话开场白
-
-请先读根目录 agent.md 和 docs/miniapp-migration.md，核对工作区后继续栖程酒店 V2，只做 M1 最小查房。M0 已完成，按 main / develop / feature 分支模式，从 develop 新建或续用 feature/miniapp-init。已确认一个微信小程序、住客主入口、保洁分包和独立 PC 管理端。先给我看 uni-app CLI + Vue 3 + TypeScript 的目录、依赖、路由、接口映射、角色边界和验收清单，确认后再建工程，接真实查房接口并验证微信开发者工具。保留 Web 三端、私有密钥和现有演示账号，不重复导入 hotel_db_v2，不清空 Redis，沿用逻辑库 2 和关闭定时任务的配置。先不做登录、下单和保洁业务，不推送。完成后更新 agent.md 并给我下一会话提示词。
+每次更新都应包含当前目标与已确认决策、本次完成事项及关键文件、实际分支和提交或无 Git 状态、执行过的验证与未测范围、风险和待确认项、下次第一步。敏感值只记录配置位置。用户明确要求更新交接时，撰写符合最新进度的一段开场白。保存并核对后，在回复中给出文件链接和同一段可以直接复制到新会话的开场白。单独更新交接文档不代表需要启动、部署或推送项目。

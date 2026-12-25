@@ -14,14 +14,14 @@
 │   ├── main/java/com/hotel/system/
 │   │   ├── controller/        # 接口权限、参数验证
 │   │   ├── booking/           # 跨日库存、分房、退房
-│   │   └── service/           # 订单、支付、会员、餐饮、保洁
+│   │   └── service/           # 订单、支付、会员、保洁
 │   └── test/                  # MySQL + Redis 集成测试
 ├── docs/                      # 业务流程、建库脚本、契约及对账
 ├── scripts/                   # 本地配置和隔离测试
 └── package.json / package-lock.json / tsconfig.json / vite.config.ts
 ~~~
 
-根目录用 Node 22 和 npm ci 安装锁定版本。Vue 3 + TypeScript + Vue Router 管理页面，Pinia 管理会话，Axios 统一处理错误和续期，Element Plus 提供控件，Day.js 处理日期，Vite 5 分别打包。服务端用 Java 17、Spring Boot 3.3、MyBatis-Plus、MySQL 8 和 Redis。保留原有表及主键，复用订单、支付、每日库存和清扫任务。增量变更需要同时支持全新建库和已有数据。
+根目录用 Node 22 和 npm ci 安装锁定版本。Vue 3 + TypeScript + Vue Router 管理页面，Pinia 管理会话，Axios 统一处理错误和续期，Element Plus 提供控件，Day.js 处理日期，Vite 5 分别打包。服务端用 Java 17、Spring Boot 3.3、MyBatis-Plus、MySQL 8 和 Redis。使用订单、支付、每日库存和清扫任务。增量变更需要同时支持全新建库和已有数据。
 
 ~~~mermaid
 flowchart LR
@@ -38,12 +38,12 @@ flowchart LR
 
 | 入口 | 工作流 | 接口与约束 |
 |---|---|---|
-| 用户 | 按日期和门店查房 → 房型详情 → 预订 → 我的订单 | /user/roomType、/user/order。服务端计算金额、校验日期和房量，订单只允许本人操作 |
-| 用户 | 收藏、资料、会员、积分和券、离店评价、在住点餐 | /user/collect、/user/member、/user/comment、/user/foodOrder。房号从本人在住单取得 |
+| 用户 | 按日期查房 → 房型详情 → 预订 → 我的订单 | /user/roomType、/user/order。服务端计算金额、校验日期和房量，订单只允许本人操作 |
+| 用户 | 收藏、资料、会员、积分和券、离店评价 | /user/collect、/user/member、/user/comment |
 | 管理 | 看板、订单筛选、登记住客、入住与退房 | order:manage，保留原前台流程。汇总指标明确统计范围 |
-| 管理 | 门店、房型、房间、未来房量 | hotel:manage、room:type:manage、room:manage。房态和房型库存分别展示 |
-| 管理 | 餐饮、评价、会员、员工、角色、日志 | food:manage、comment:manage、system 下对应权限。只返回页面需要的字段 |
-| 管理 | 待派工、分配、处理异常 | clean:task:manage，按酒店和房号辨认房间，只能指派给具备保洁权限的有效账号 |
+| 管理 | 房型、房间、未来房量 | room:type:manage、room:manage。房态和房型库存分别展示 |
+| 管理 | 评价、会员、员工、角色、日志 | comment:manage、system 下对应权限。只返回页面需要的字段 |
+| 管理 | 待派工、分配、处理异常 | clean:task:manage，按楼层和房号辨认房间，只能指派给具备保洁权限的有效账号 |
 | 保洁 | 待开始、进行中、异常、已完成 | clean:task:my，同时检查当前登录人等于任务负责人，禁止读取或变更他人的任务 |
 
 三个站点按独立来源保存会话。路由按权限展示，接口仍逐次校验。公共查房不要求登录，提交预订时保留日期并跳转登录。员工登录后进入首个获授权页面。生产部署需为每个站点配置 history 回退和同源反向代理。
@@ -96,7 +96,7 @@ stateDiagram-v2
 ## 分批交付与验收
 
 1. 提交设计。建立共享前端基础并拆出用户站，保留原前台源码用于迁移。
-2. 完善用户业务。验证游客回跳、支付和取消、退款后房量、他人订单拒绝、会员和在住服务。
-3. 接通管理后台。校验前台与管理员菜单、分房和退房、跨店同号识别、派工和无权限请求。
+2. 完善用户业务。验证游客回跳、支付和取消、退款后房量、他人订单拒绝、会员和评价。
+3. 接通管理后台。校验前台与管理员菜单、分房和退房、重复房号拦截、派工和无权限请求。
 4. 交付保洁 H5。测试员工甲不能操作乙的任务，异常重派后原负责人失去访问权，完成后房间可再次入住。
-5. 在临时库跑集成测试，在桌面与窄屏浏览器联调，检查三份生产构建，更新启动指南与 CI。分批提交到 codex/hotel-refactor，保留原工作区和主分支。回退前端时保留服务端数据，涉及新业务状态的回退先对账。
+5. 在临时库跑集成测试，在桌面与窄屏浏览器联调，检查三份生产构建，同步启动指南。回退前端时保留服务端数据，涉及新业务状态的回退先对账。
