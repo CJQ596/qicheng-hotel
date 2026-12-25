@@ -3,7 +3,7 @@ import { computed, ref } from 'vue'
 import { onPullDownRefresh, onShow } from '@dcloudio/uni-app'
 import { demoEnabled } from '../../api/auth'
 import { useSession } from '../../stores/session'
-import { openLogin, returnToTab } from '../../platform/navigation'
+import { openLogin, returnToTab, openRoom } from '../../platform/navigation'
 import StayPicker from '../../components/StayPicker.vue'
 import RoomCard from '../../components/RoomCard.vue'
 import { loadHotel, loadRooms, type Hotel, type Room, type Sort } from '../../api/rooms'
@@ -80,7 +80,9 @@ function contact() {
       <view v-else-if="!rooms?.length" class="notice">暂无上架房型</view>
       <view v-else>
         <view v-if="soldOut" class="sold-out">所选日期已满房，请更换日期</view>
-        <RoomCard v-for="room in rooms" :key="room.id" :room="room" />
+        <view v-for="room in rooms" :key="room.id" class="room" @tap="openRoom(room.id, stay)">
+          <RoomCard :room="room" />
+        </view>
       </view>
     </view>
   </view>

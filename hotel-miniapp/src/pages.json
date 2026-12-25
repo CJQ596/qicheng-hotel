@@ -12,6 +12,13 @@
     { "path": "pages/me/index", "style": { "navigationBarTitleText": "我的" } },
     { "path": "pages/login/index", "style": { "navigationBarTitleText": "手机号登录" } }
   ],
+  "subPackages": [{
+    "root": "pkg-booking",
+    "pages": [
+      { "path": "room", "style": { "navigationBarTitleText": "房型详情" } },
+      { "path": "confirm", "style": { "navigationBarTitleText": "确认预订" } }
+    ]
+  }],
   "globalStyle": {
     "navigationBarBackgroundColor": "#123d36",
     "navigationBarTextStyle": "white"

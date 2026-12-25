@@ -1,0 +1,13 @@
+.booking { padding: 30rpx 28rpx calc(60rpx + env(safe-area-inset-bottom)); }
+.panel { padding: 32rpx; background: white; border-radius: 24rpx; margin-bottom: 22rpx; }
+.title { font-size: 36rpx; font-weight: 650; }
+.line { display: flex; justify-content: space-between; align-items: center; gap: 16rpx; margin: 22rpx 0; }
+.hint { color: #64756d; font-size: 26rpx; line-height: 1.7; }
+.money { font-weight: 650; color: #a64921; font-size: 36rpx; }
+.notice { margin: 24rpx 0; color: #97501f; line-height: 1.6; }
+button { margin-top: 22rpx; color: #174c3e; background: #e4eee8; font-size: 30rpx; border-radius: 48rpx; line-height: 92rpx; }
+button::after { border: none; }
+button.primary { color: white; background: #174c3e; }
+button[disabled] { color: #74827d; background: #e2e6e2; }
+.actions { position: fixed; left: 0; right: 0; bottom: 0; padding: 16rpx 32rpx calc(16rpx + env(safe-area-inset-bottom)); background: white; display: flex; align-items: center; justify-content: space-between; box-shadow: 0 -6rpx 30rpx #123d360a; }
+.actions button { margin: 0; min-width: 300rpx; }
