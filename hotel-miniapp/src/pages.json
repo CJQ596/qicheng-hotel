@@ -1,0 +1,15 @@
+{
+  "pages": [
+    {
+      "path": "pages/home/index",
+      "style": {
+        "navigationBarTitleText": "栖程酒店",
+        "navigationBarBackgroundColor": "#123d36",
+        "navigationBarTextStyle": "white",
+        "enablePullDownRefresh": true,
+        "backgroundColor": "#123d36",
+        "backgroundTextStyle": "light"
+      }
+    }
+  ]
+}
