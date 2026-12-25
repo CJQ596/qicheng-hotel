@@ -16,7 +16,11 @@ export function resource<T>() {
       const value = await fetch()
       if (sequence === current) data.value = value
     } catch (e) {
-      if (sequence === current) error.value = e instanceof Error ? e.message : '请求失败'
+      if (sequence === current) {
+        // 微信运行环境跨上下文传递的错误不一定保留 Error 原型。
+        const message = e && typeof e === 'object' && 'message' in e ? e.message : null
+        error.value = typeof message === 'string' && message ? message : '连接失败，请检查网络后重试'
+      }
     } finally {
       if (sequence === current) loading.value = false
     }

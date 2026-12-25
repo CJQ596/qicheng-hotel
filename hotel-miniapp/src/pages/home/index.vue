@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { onPullDownRefresh, onShow } from '@dcloudio/uni-app'
+import StayPicker from '../../components/StayPicker.vue'
 import RoomCard from '../../components/RoomCard.vue'
 import { loadHotel, loadRooms, type Hotel, type Room, type Sort } from '../../api/rooms'
 import { resource } from '../../utils/resource'
-import { oneNight, todayInShanghai, validStay } from '../../utils/stay'
+import { oneNight, todayInShanghai, validStay, type Stay } from '../../utils/stay'
 
 const stay = ref(oneNight(todayInShanghai()))
 const sort = ref<Sort>('price_asc')
@@ -27,6 +28,16 @@ onPullDownRefresh(async () => {
   uni.stopPullDownRefresh()
 })
 
+function choose(value: Stay) {
+  stay.value = value
+  refreshRooms()
+}
+
+function toggleSort() {
+  sort.value = sort.value === 'price_asc' ? 'price_desc' : 'price_asc'
+  refreshRooms()
+}
+
 function contact() {
   if (hotel.value?.phone) uni.makePhoneCall({ phoneNumber: hotel.value.phone })
 }
@@ -46,9 +57,10 @@ function contact() {
       <view v-else-if="hotelError" class="contact" @tap="fetchHotel(loadHotel)">酒店资料加载失败 · 重试</view>
     </view>
     <view class="content">
-      <view class="stay">{{ stay.checkIn }} 至 {{ stay.checkOut }}</view>
+      <StayPicker class="calendar" :stay="stay" @change="choose" />
       <view class="heading">
         <text class="title">客房选择</text>
+        <view class="sort" @tap="toggleSort">{{ sort === 'price_asc' ? '价格从低到高 ↑' : '价格从高到低 ↓' }}</view>
       </view>
       <view v-if="loading" class="notice">正在查询可订房型…</view>
       <view v-else-if="error" class="notice">
@@ -57,7 +69,7 @@ function contact() {
       </view>
       <view v-else-if="!rooms?.length" class="notice">暂无上架房型</view>
       <view v-else>
-        <view v-if="soldOut" class="sold-out">所选日期已满房</view>
+        <view v-if="soldOut" class="sold-out">所选日期已满房，请更换日期</view>
         <RoomCard v-for="room in rooms" :key="room.id" :room="room" />
       </view>
     </view>
@@ -74,8 +86,8 @@ function contact() {
 .phone { display: inline-block; color: #f5d79e; padding: 8rpx 0; letter-spacing: 1rpx; }
 .receiver { margin-right: 6rpx; }
 .content { position: relative; margin: -58rpx 28rpx 0; padding-bottom: calc(30rpx + env(safe-area-inset-bottom)); }
-.stay { background: white; border-radius: 26rpx; padding: 30rpx; }
-.heading { display: flex; justify-content: space-between; align-items: center; margin: 39rpx 6rpx 24rpx; }
+.sort { font-size: 25rpx; color: #43675c; padding: 14rpx 0 14rpx 24rpx; }
+.heading { display: flex; justify-content: space-between; align-items: center; margin: 27rpx 6rpx 16rpx; }
 .title { font-size: 36rpx; font-weight: 650; }
 .notice { text-align: center; padding: 88rpx 0; color: #64746d; }
 .retry { background: #174c3e; color: white; font-size: 28rpx; width: 240rpx; margin-top: 30rpx; border-radius: 50rpx; }

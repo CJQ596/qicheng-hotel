@@ -3,7 +3,7 @@
     {
       "path": "pages/home/index",
       "style": {
-        "navigationBarTitleText": "栖程酒店",
+        "navigationBarTitleText": "在线查房",
         "navigationBarBackgroundColor": "#123d36",
         "navigationBarTextStyle": "white",
         "enablePullDownRefresh": true,
