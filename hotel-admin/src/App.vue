@@ -4,11 +4,14 @@ import zhCn from 'element-plus/es/locale/lang/zh-cn'
 import { computed } from 'vue'
 import { useAuthStore } from '@/stores/auth'
 import { signOut } from '@/staff'
-import { pages } from './router'
+import { sections } from './router'
 import { dateAt } from '@/utils/stay'
 
 const auth = useAuthStore()
-const links = computed(() => pages.filter(p => auth.user?.permissions?.includes(p.permission)))
+const menu = computed(() => sections.map(section => ({
+  title: section.title,
+  links: section.links.filter(p => auth.user?.permissions?.includes(p.permission))
+})).filter(section => section.links.length))
 </script>
 
 <template>
@@ -18,9 +21,10 @@ const links = computed(() => pages.filter(p => auth.user?.permissions?.includes(
       <aside>
         <div class="wordmark">栖程 <small>酒店运营</small></div>
         <nav>
-          <router-link v-for="(p,i) in links" :key="p.path" :to="p.path">
-            <small>{{ String(i+1).padStart(2,'0') }}</small> {{ p.label }}
-          </router-link>
+          <template v-for="section in menu" :key="section.title">
+            <small v-if="section.title">{{ section.title }}</small>
+            <router-link v-for="p in section.links" :key="p.path" :to="p.path">{{ p.label }}</router-link>
+          </template>
         </nav>
       </aside>
       <main>
@@ -41,8 +45,8 @@ body { background:#f2f5f3 }
 .desk aside { background:#143e37; color:#fff; padding:22px 14px; position:sticky; top:0; height:100vh; overflow:auto }
 .wordmark { font:bold 26px var(--display); padding:6px 14px 26px; letter-spacing:2px }
 .wordmark small { color:#eace9a; font:12px sans-serif }
-.desk nav a { display:block; padding:12px 16px; border-radius:9px; color:#d4e4de; text-decoration:none; font-size:14px; margin-bottom:3px }
-.desk nav small { opacity:.65; font:12px monospace; margin-right:14px }
+.desk nav a { display:block; padding:9px 16px; border-radius:9px; color:#d4e4de; text-decoration:none; font-size:14px; margin-bottom:3px }
+.desk nav small { display:block; color:#a2c8bd; font-size:12px; margin:14px 16px 5px }
 .desk nav a:hover { background:#28554d }
 .desk nav a.router-link-active { color:#163f35; background:#f4dfb4; font-weight:bold }
 .desk main { padding:0 clamp(14px,2.4vw,40px) 44px; min-width:0 }
@@ -55,5 +59,5 @@ body { background:#f2f5f3 }
 .desk .el-table { border-radius:12px; --el-table-header-bg-color:#e5eee9; --el-table-header-text-color:#41645a }
 .desk .el-table .el-table__cell { padding:14px 0 }
 .desk .el-pagination { margin-top:16px }
-@media(max-width:850px){.desk{display:block}.desk aside{position:static;height:auto;padding:8px}.wordmark{display:none}.desk nav{display:flex;overflow:auto;white-space:nowrap}.desk nav small{display:none}.desk header span{display:none}}
+@media(max-width:850px){.desk{display:block}.desk aside{position:static;height:auto;padding:8px}.wordmark{display:none}.desk nav small{display:none}.desk nav{display:flex;overflow:auto;white-space:nowrap}.desk nav small{display:none}.desk header span{display:none}}
 </style>

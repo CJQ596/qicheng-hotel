@@ -1,15 +1,19 @@
 <script setup lang="ts">
 import { ElDatePicker } from 'element-plus'
-import { ref, watch } from 'vue'
+import { onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { dateAt, dateError, disableOutsideWindow } from '@/utils/stay'
-import { getRoomTypes } from '@/api/room'
-import type { RoomTypeVO } from '@/types'
+import { getHotel, getRoomTypes } from '@/api/room'
+import type { HotelInfo, RoomTypeVO } from '@/types'
 import RoomCard from '../components/RoomCard.vue'
 
 const route = useRoute()
 const router = useRouter()
 const rooms = ref<RoomTypeVO[]>([])
+const info = ref<HotelInfo>()
+onMounted(async () => {
+  try { info.value = await getHotel() } catch { /* 基础资料缺失时仍可查房 */ }
+})
 const loading = ref(false)
 const sort = ref('price_asc')
 const dateRange = ref<[string, string]>([
@@ -51,6 +55,7 @@ function openDetail(room: RoomTypeVO) {
       <div>
         <small>QICHENG &nbsp; / &nbsp; STAYS</small>
         <h1>选择客房</h1>
+        <span v-if="info" class="muted">{{ info.name }} · {{ info.address }} · {{ info.phone }}</span>
       </div>
       <span class="muted">可预订未来 90 天内的客房，每次最多 30 晚</span>
     </div>
