@@ -16,6 +16,26 @@ export type Order = Stay & {
 }
 export const statuses = ['全部', '待支付', '已支付待确认', '已确认', '入住中', '已完成', '已取消', '已退款']
 export type OrderPage = { records: Order[]; total: number }
+export const actionLabels = { pay: '模拟支付', cancel: '取消订单', refund: '模拟退款' }
+export type Action = keyof typeof actionLabels
+
+export function paymentDeadline(created: string) {
+  // 后端的 LocalDateTime 使用上海时间，不随设备所在时区改变。
+  return Date.parse(created.replace(' ', 'T') + '+08:00') + 30 * 60 * 1000
+}
+
+export function actions(order: Order, now: number): Action[] {
+  if (order.orderStatus === 1 && order.payStatus === 0) {
+    return now < paymentDeadline(order.createTime) ? ['pay', 'cancel'] : ['cancel']
+  }
+  return [2, 3].includes(order.orderStatus) && order.payStatus === 1 ? ['refund'] : []
+}
+
+export function changeOrder(id: number, action: Action) {
+  return useSession().authorized(token => request<void>('/user/order/' + action + '/' + id, {
+    method: 'POST', header: { Authorization: 'Bearer ' + token }
+  }, true))
+}
 
 export function orderPage(pageNum: number, status: number) {
   const data: Record<string, string> = { pageNum: String(pageNum), pageSize: '10' }

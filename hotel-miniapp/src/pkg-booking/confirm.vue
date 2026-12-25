@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref } from 'vue'
-import { onLoad, onShow } from '@dcloudio/uni-app'
+import { onHide, onLoad, onShow, onUnload } from '@dcloudio/uni-app'
 import RoomCard from '../components/RoomCard.vue'
 import { resource } from '../utils/resource'
 import { nights } from '../utils/stay'
@@ -16,6 +16,7 @@ const busy = ref(false)
 const submitted = ref(false)
 const stay = ref(selection())
 const notice = ref('')
+let visible = false
 const { data: room, error, loading, refresh } = resource<Quote>()
 async function load() {
   const previous = room.value
@@ -23,27 +24,34 @@ async function load() {
   if (previous && room.value && changed(previous, room.value)) notice.value = '房价或余量已更新，请重新确认'
 }
 onLoad(query => { stay.value = selection(query) })
-onShow(() => { if (!busy.value) load() })
+onShow(() => {
+  visible = true
+  if (!busy.value) load()
+})
+onHide(() => { visible = false })
+onUnload(() => { visible = false })
 
 async function submit() {
   const previous = room.value
   if (busy.value || submitted.value || !previous?.availableCount || !session.user || session.checking) return
+  const owner = session.user
   busy.value = true
   notice.value = ''
   try {
     await load()
-    if (!room.value || changed(previous, room.value) || !session.user) return
+    // 离开页面或验证期间切换了身份时，旧的确认动作不再有效。
+    if (!visible || !room.value || changed(previous, room.value) || owner !== session.user || session.checking) return
     const number = await createOrder(stay.value)
     submitted.value = true
     orders.locate(number)
-    returnToTab('orders')
+    if (visible) returnToTab('orders')
   } catch (error) {
-    if (!session.user) return
+    if (!session.user || owner.id !== session.user.id) return
     const problem = failure(error)
     if (problem.uncertain) {
       submitted.value = true
       orders.locate('', '下单结果未确认，请先核对近期订单，避免重复预订')
-      returnToTab('orders')
+      if (visible) returnToTab('orders')
     } else {
       notice.value = problem.message
       if (problem.code === 409 || problem.code === 404) await load()

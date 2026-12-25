@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 import { useOrders } from '../src/stores/orders'
 import { useSession } from '../src/stores/session'
-import { createOrder, failure, orderDetail } from '../src/api/orders'
+import { actions, changeOrder, createOrder, failure, orderDetail, type Order } from '../src/api/orders'
 import { oneNight, todayInShanghai } from '../src/utils/stay'
 
 const send = vi.fn()
@@ -73,4 +73,27 @@ it('does not replay an uncertain creation, and distinguishes missing orders from
   await expect(orderDetail(1)).rejects.toMatchObject({ code: 404 })
   respond(null, 409)
   await expect(createOrder(stay).catch(failure)).resolves.toMatchObject({ code: 409, uncertain: false })
+})
+
+it.each([
+  [1, 0, ['pay', 'cancel']], [2, 1, ['refund']], [3, 1, ['refund']],
+  [4, 1, []], [5, 1, []], [6, 0, []], [7, 2, []], [2, 0, []]
+] as const)('limits actions for status %i payment %i', async (orderStatus, payStatus, expected) => {
+  expect(actions({ orderStatus, payStatus, createTime: '2026-12-31T23:59:00' } as Order,
+    Date.parse('2026-12-31T16:00:00Z'))).toEqual(expected)
+})
+
+it('disables payment exactly at 30 minutes without assuming inventory was released', async () => {
+  const order = { orderStatus: 1, payStatus: 0, createTime: '2026-12-31 23:59:00' } as Order
+  expect(actions(order, Date.parse('2026-12-31T16:29:00Z'))).toEqual(['cancel'])
+})
+
+it.each(['pay', 'cancel', 'refund'] as const)('accepts empty success for %s and does not replay timeouts', async action => {
+  respond(null)
+  await changeOrder(42, action)
+  expect(send.mock.calls[0][0]).toMatchObject({ url: expect.stringContaining('/user/order/' + action + '/42'),
+    method: 'POST', header: { Authorization: 'Bearer token' } })
+  send.mockImplementationOnce(({ fail }) => fail())
+  await expect(changeOrder(42, action)).rejects.toMatchObject({ code: 0 })
+  expect(send).toHaveBeenCalledTimes(2)
 })
