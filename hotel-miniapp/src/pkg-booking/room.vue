@@ -5,11 +5,30 @@ import RoomCard from '../components/RoomCard.vue'
 import StayPicker from '../components/StayPicker.vue'
 import { resource } from '../utils/resource'
 import { nights, type Stay } from '../utils/stay'
-import { openRoom, returnToTab } from '../platform/navigation'
+import { isFavorite, setFavorite } from '../api/favorites'
+import { personal } from '../utils/personal'
+import { openLogin, openRoom, returnToTab } from '../platform/navigation'
 import { selection, quote, subtotal, type Quote } from './quote'
 
 const stay = ref(selection())
 const { data: room, error, loading, refresh } = resource<Quote>()
+const { session, data: favorite, error: favoriteError, load: check } = personal(() => isFavorite(stay.value.roomTypeId))
+const saving = ref(false)
+async function toggle() {
+  if (saving.value || session.checking) return
+  if (!session.user) return openLogin('room')
+  if (favorite.value === undefined) return check()
+  saving.value = true
+  const wanted = !favorite.value
+  try {
+    favorite.value = await setFavorite(stay.value.roomTypeId, wanted)
+    if (favorite.value !== wanted) uni.showToast({ title: '收藏状态未改变', icon: 'none' })
+  } catch {
+    await check()
+  } finally {
+    saving.value = false
+  }
+}
 function load() {
   return refresh(() => quote(stay.value))
 }
@@ -25,6 +44,11 @@ onShow(load)
   <view class="booking detail">
     <view v-if="room">
       <RoomCard :room="room" />
+      <view class="line tools">
+        <button class="favorite" :disabled="saving || session.checking" @tap="toggle">
+          {{ !session.user ? '登录收藏' : favoriteError ? '重查收藏' : favorite ? '已收藏 · 取消' : '收藏房型' }}
+        </button>
+      </view>
       <StayPicker :stay="stay" @change="choose" />
       <view class="panel daily">
         <view class="title">逐晚余量</view>
@@ -50,5 +74,6 @@ onShow(load)
 <style>
 @import '../styles/booking.css';
 .detail { padding-bottom: calc(160rpx + env(safe-area-inset-bottom)); }
+.tools button { flex: 1; margin: 0; line-height: 72rpx; font-size: 27rpx; }
 .daily { margin-top: 22rpx; }
 </style>

@@ -6,7 +6,7 @@ export function openRoom(id: number, stay: Stay, page: 'room' | 'confirm' = 'roo
   uni.navigateTo({ url: '/pkg-booking/' + page + '?id=' + id + '&checkIn=' + stay.checkIn + '&checkOut=' + stay.checkOut })
 }
 
-export function openLogin(from: Tab | 'confirm') {
+export function openLogin(from: Tab | 'confirm' | 'room') {
   uni.navigateTo({ url: '/pages/login/index?from=' + from })
 }
 
@@ -15,9 +15,9 @@ export function returnToTab(from: unknown) {
     uni.switchTab({ url: '/pages/orders/index' })
     return
   }
-  if (from === 'confirm') {
+  if (from === 'confirm' || from === 'room') {
     const pages = getCurrentPages()
-    if (pages[pages.length - 2]?.route === 'pkg-booking/confirm') {
+    if (pages[pages.length - 2]?.route === 'pkg-booking/' + from) {
       uni.navigateBack()
       return
     }

@@ -11,7 +11,7 @@ const exiting = ref(false)
 const name = computed(() => session.user?.username?.replace(/1\d{10}/g, '住客') || '栖程住客')
 const phone = computed(() => session.user?.phone.replace(/^(\d{3})\d+(\d{4})$/, '$1 **** $2'))
 
-function open(page: 'profile' | 'points' | 'wallet') {
+function open(page: 'profile' | 'points' | 'wallet' | 'favorites') {
   uni.navigateTo({ url: '/pkg-member/' + page })
 }
 
@@ -54,6 +54,7 @@ async function exit(switching: boolean) {
         </view>
         <view v-if="error" class="warning" @tap="load">{{ error }} · 点击重试</view>
         <view class="link" @tap="open('wallet')">兑换与券包 <text>›</text></view>
+        <view class="link" @tap="open('favorites')">我的收藏 <text>›</text></view>
         <button class="switch" @tap="exit(true)">切换账号</button>
       </template>
       <template v-else-if="session.canRetry">
