@@ -3,14 +3,15 @@ import { computed, ref } from 'vue'
 import AccountBanner from '../../components/AccountBanner.vue'
 import { demoEnabled } from '../../api/auth'
 import { openLogin, returnToTab } from '../../platform/navigation'
-import { useSession } from '../../stores/session'
+import { memberInfo } from '../../api/member'
+import { personal } from '../../utils/personal'
 
-const session = useSession()
+const { session, data: member, error, load } = personal(memberInfo)
 const exiting = ref(false)
 const name = computed(() => session.user?.username?.replace(/1\d{10}/g, '住客') || '栖程住客')
 const phone = computed(() => session.user?.phone.replace(/^(\d{3})\d+(\d{4})$/, '$1 **** $2'))
 
-function open(page: 'profile') {
+function open(page: 'profile' | 'points') {
   uni.navigateTo({ url: '/pkg-member/' + page })
 }
 
@@ -47,6 +48,11 @@ async function exit(switching: boolean) {
           <text>账号权限</text>
           <text>{{ session.user.permissions.length ? '已授权 ' + session.user.permissions.length + ' 项' : '普通住客' }}</text>
         </view>
+        <view class="benefit" @tap="open('points')">
+          <text>{{ member?.levelName || '会员与积分' }}</text>
+          <text>{{ member ? member.points + ' 积分' : '积分明细' }} ›</text>
+        </view>
+        <view v-if="error" class="warning" @tap="load">{{ error }} · 点击重试</view>
         <button class="switch" @tap="exit(true)">切换账号</button>
       </template>
       <template v-else-if="session.canRetry">
@@ -71,6 +77,7 @@ async function exit(switching: boolean) {
 </style>
 
 <style scoped>
+.benefit { margin-top: 30rpx; padding: 30rpx; border-radius: 18rpx; display: flex; justify-content: space-between; color: #ffdfa6; background: #174c3e; }
 .edit { padding: 20rpx 0 20rpx 16rpx; font-size: 26rpx; color: #125641; }
 .profile, .permissions { display: flex; align-items: center; }
 .avatar { background: #174c3e; color: #f5d79e; font: bold 48rpx/116rpx serif; text-align: center; width: 116rpx; border-radius: 50%; }

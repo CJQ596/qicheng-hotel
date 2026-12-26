@@ -23,7 +23,8 @@
   }, {
     "root": "pkg-member",
     "pages": [
-      { "path": "profile", "style": { "navigationBarTitleText": "编辑资料" } }
+      { "path": "profile", "style": { "navigationBarTitleText": "编辑资料" } },
+      { "path": "points", "style": { "navigationBarTitleText": "会员与积分" } }
     ]
   }],
   "globalStyle": {
