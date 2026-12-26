@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import OrderActions from '../components/OrderActions.vue'
-import { onMounted, ref, watch } from 'vue'
+import { isSandbox, openCashier, sandboxAction } from '../sandbox'
+import { onMounted, onUnmounted, ref, watch } from 'vue'
 import { ElTable, ElTableColumn, ElPagination, ElDrawer, ElTabs, ElTabPane, ElDescriptions, ElDescriptionsItem, ElMessage, ElMessageBox } from 'element-plus'
 import { api } from '@/api/http'
 import { ElDialog, ElRate, ElInputNumber } from 'element-plus'
@@ -58,12 +59,54 @@ const review = ref<OrderVO>()
 const score = ref(5)
 const content = ref('')
 const paying = ref<OrderVO>()
+const checking = ref(false)
+let timer: number | undefined
+onUnmounted(() => window.clearInterval(timer))
+
+async function refreshTrade(order: OrderVO, manual = true) {
+  if (checking.value || !order.sandboxEnabled) return
+  checking.value = true
+  try {
+    const updated = await sandboxAction(order, 'sync')
+    if (updated.orderStatus !== 1 && updated.payStatus !== 3) {
+      if (paying.value?.id === order.id) paying.value = undefined
+      ElMessage.success(updated.payStatus === 1 ? '支付宝沙箱支付成功' : updated.orderStatusDesc || '订单已更新')
+      await load()
+    } else if (manual) {
+      ElMessage.info(updated.payStatus === 3 ? '退款处理中，请稍后查询' : '尚未查到付款，请在沙箱收银台完成支付')
+    }
+  } catch {
+    window.clearInterval(timer)
+  } finally { checking.value = false }
+}
+
+watch(paying, order => {
+  window.clearInterval(timer)
+  if (order && isSandbox(order) && order.sandboxEnabled) {
+    timer = window.setInterval(() => {
+      if (!document.hidden && !actingId.value) void refreshTrade(order, false)
+    }, 6000)
+  }
+})
+
+async function startSandbox(order: OrderVO) {
+  actingId.value = order.id
+  try {
+    if (!await openCashier(order)) {
+      ElMessage.warning('请允许此网站打开新窗口后重试')
+      return
+    }
+    paying.value = { ...order, payType: 'ALIPAY_SANDBOX' }
+    await load()
+  } finally { actingId.value = null }
+}
+
 const available = ref(0)
 const points = ref(0)
 
 async function startPay(order: OrderVO) {
   points.value = 0
-  available.value = (await api.get<{points:number}>('/user/member/info')).points
+  if (!isSandbox(order)) available.value = (await api.get<{points:number}>('/user/member/info')).points
   paying.value = order
 }
 
@@ -79,13 +122,24 @@ async function publish(order: OrderVO) {
 }
 
 async function refund(order: OrderVO) {
-  if (!await ElMessageBox.confirm('模拟退款将释放房量并撤销本次积分变动，是否继续？', '入住前退款', { confirmButtonText:'确认退款' }).catch(() => false)) return
+  const message = isSandbox(order)
+    ? '将原路退回沙箱款项 ' + formatMoney(order.payPrice ?? order.totalPrice) + '，收回赠送积分，退款成功后释放房量。是否继续？'
+    : '模拟退款将释放房量并撤销本次积分变动，是否继续？'
+  if (!await ElMessageBox.confirm(message, '入住前退款', { confirmButtonText:'确认退款' }).catch(() => false)) return
   actingId.value = order.id
   try {
-    await api.post('/user/order/refund/' + order.id)
-    ElMessage.success('退款成功')
+    if (isSandbox(order)) {
+      const result = await sandboxAction(order, 'refund')
+      if (result.payStatus === 2) ElMessage.success('支付宝沙箱已全额退款')
+      else ElMessage.info('退款处理中，请稍后查询')
+    } else {
+      await api.post('/user/order/refund/' + order.id)
+      ElMessage.success('退款成功')
+    }
+  } finally {
+    actingId.value = null
     await load()
-  } finally { actingId.value = null }
+  }
 }
 
 async function handlePay(order: OrderVO) {
@@ -125,8 +179,14 @@ async function handleCancel(order: OrderVO) {
   }
   actingId.value = order.id
   try {
-    await cancelOrder(order.id)
-    ElMessage.success('订单已取消')
+    if (isSandbox(order)) {
+      const result = await sandboxAction(order, 'cancel')
+      if (result.orderStatus === 6) ElMessage.success('订单已取消')
+      else ElMessage.info('订单状态已变更，请核对支付结果')
+    } else {
+      await cancelOrder(order.id)
+      ElMessage.success('订单已取消')
+    }
     await load()
   } catch {
     await load()
@@ -151,7 +211,7 @@ async function openDetail(order: OrderVO) {
   <div>
     <h2 class="page-title">我的订单</h2>
 
-    <p class="muted">请在 30 分钟内支付。入住前可申请模拟退款。</p>
+    <p class="muted">请在 30 分钟内支付。入住前可申请原路退款。</p>
     <el-tabs v-model="activeTab" class="order-tabs">
       <el-tab-pane v-for="tab in tabs" :key="tab.value" :label="tab.label" :name="tab.value" />
     </el-tabs>
@@ -159,12 +219,12 @@ async function openDetail(order: OrderVO) {
     <div v-loading="loading" class="mobile-orders">
       <article v-for="row in orders" :key="row.id">
         <header><strong>{{ row.typeName }}</strong>
-          <el-tag :type="orderStatusType(row.orderStatus)">{{ orderStatusLabel(row.orderStatus) }}</el-tag>
+          <el-tag :type="orderStatusType(row.orderStatus)">{{ row.payStatus === 3 ? '退款处理中' : orderStatusLabel(row.orderStatus) }}</el-tag>
         </header>
         <p>{{ row.checkIn }} 至 {{ row.checkOut }} · {{ row.days }} 晚</p>
         <p class="muted">{{ row.orderNo }} <span v-if="row.roomNum"> · 房号 {{ row.roomNum }}</span></p>
         <footer><b class="price">{{ formatMoney(row.payPrice ?? row.totalPrice) }}</b>
-          <OrderActions :row="row" :acting-id="actingId" @refund="refund" @pay="startPay"
+          <OrderActions :row="row" :acting-id="actingId" @sync="refreshTrade" @refund="refund" @pay="startPay"
             @review="review=$event; score=5; content=''" @detail="openDetail" @cancel="handleCancel" />
         </footer>
       </article>
@@ -194,14 +254,14 @@ async function openDetail(order: OrderVO) {
       <el-table-column label="状态" width="130">
         <template #default="{ row }">
           <el-tag :type="orderStatusType(row.orderStatus)" size="small">
-            {{ orderStatusLabel(row.orderStatus) }}
+            {{ row.payStatus === 3 ? '退款处理中' : orderStatusLabel(row.orderStatus) }}
           </el-tag>
         </template>
       </el-table-column>
 
       <el-table-column label="操作" width="155" fixed="right">
         <template #default="{ row }">
-          <OrderActions :row="row as OrderVO" :acting-id="actingId" @refund="refund" @pay="startPay"
+          <OrderActions :row="row as OrderVO" :acting-id="actingId" @sync="refreshTrade" @refund="refund" @pay="startPay"
             @review="review=$event; score=5; content=''" @detail="openDetail" @cancel="handleCancel" />
         </template>
       </el-table-column>
@@ -217,12 +277,26 @@ async function openDetail(order: OrderVO) {
       />
     </div>
 
-    <el-dialog :model-value="!!paying" title="模拟支付" width="min(420px,92vw)" @close="paying=undefined">
+    <el-dialog :model-value="!!paying" title="订单支付" width="min(440px,92vw)" @close="paying=undefined">
       <div v-if="paying">
+        <p><strong>{{ paying.typeName }}</strong> · {{ paying.days }} 晚 · {{ formatMoney(paying.payPrice ?? paying.totalPrice) }}</p>
+        <section v-if="paying.sandboxEnabled" class="sandbox">
+          <strong>支付宝沙箱</strong>
+          <p v-if="isSandbox(paying)">请使用沙箱买家账号付款。此订单已锁定沙箱渠道，付款后本页自动查询。</p>
+          <p v-else>仅使用沙箱余额，不扣真钱。打开收银台后，此单无法改用模拟支付或积分抵扣。</p>
+          <el-button type="primary" :loading="!!actingId" @click="startSandbox(paying)">
+            {{ isSandbox(paying) ? '重新打开收银台' : '打开沙箱收银台' }}
+          </el-button>
+          <el-button v-if="isSandbox(paying)" :loading="checking" @click="refreshTrade(paying)">查询支付结果</el-button>
+        </section>
+        <p v-else-if="isSandbox(paying)">当前服务未开启支付宝沙箱，请联系前台核实。</p>
+        <template v-if="!isSandbox(paying)">
+        <strong>模拟支付</strong>
         <p>积分抵扣 · 每 100 分抵 1 元，可用 {{ available }} 分</p>
         <el-input-number v-model="points" :precision="0" :min="0" :max="Math.min(available, Math.floor((paying.payPrice ?? paying.totalPrice)*100))" />
         <p>应付 {{ formatMoney((paying.payPrice ?? paying.totalPrice) - (points || 0)/100) }}</p>
-        <el-button type="primary" :loading="!!actingId" @click="handlePay(paying)">继续支付</el-button>
+        <el-button type="primary" :loading="!!actingId" @click="handlePay(paying)">继续模拟支付</el-button>
+        </template>
       </div>
     </el-dialog>
     <el-dialog :model-value="!!review" title="评价入住体验" width="min(440px,92vw)" @close="review=undefined">
@@ -246,7 +320,7 @@ async function openDetail(order: OrderVO) {
           </el-descriptions-item>
           <el-descriptions-item label="总价">{{ formatMoney(detail.totalPrice) }}</el-descriptions-item>
           <el-descriptions-item label="应付">{{ formatMoney(detail.payPrice) }}</el-descriptions-item>
-          <el-descriptions-item label="支付方式">{{ detail.payType || '-' }}</el-descriptions-item>
+          <el-descriptions-item label="支付方式">{{ isSandbox(detail) ? '支付宝沙箱' : '模拟支付' }} · {{ detail.payStatusDesc }}</el-descriptions-item>
           <el-descriptions-item label="支付流水">{{ detail.transactionId || '-' }}</el-descriptions-item>
           <el-descriptions-item label="下单时间">{{ detail.createTime || '-' }}</el-descriptions-item>
           <el-descriptions-item label="入住人">{{ detail.customerName || '-' }}</el-descriptions-item>
@@ -258,6 +332,14 @@ async function openDetail(order: OrderVO) {
 </template>
 
 <style scoped>
+.sandbox {
+  padding: 16px;
+  margin: 16px 0;
+  border-radius: 12px;
+  background: var(--el-color-primary-light-9);
+  line-height: 1.6;
+}
+
 .order-tabs {
   margin-bottom: 8px;
 }

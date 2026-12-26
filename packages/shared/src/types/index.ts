@@ -93,6 +93,8 @@ export interface OrderVO {
   payPrice?: number | null
   orderStatus: number
   orderStatusDesc?: string | null
+  payType?: string | null
+  sandboxEnabled?: boolean
   payStatus?: number
   payStatusDesc?: string | null
   payTime?: string | null
@@ -104,7 +106,6 @@ export interface OrderDetailVO extends OrderVO {
   customerName?: string | null
   customerPhone?: string | null
   checkInTime?: string | null
-  payType?: string | null
   transactionId?: string | null
   pointsDeduct?: number | null
 }
