@@ -63,6 +63,39 @@ it('discards late replies after changing filters or hiding', async () => {
   expect(desk.rows.value).toEqual([])
 })
 
+it('accepts once and reloads the in-progress list, then requires finish confirmation', async () => {
+  const desk = await start()
+  answer(result([task]))
+  await desk.show()
+  answer(null)
+  answer(result([{ ...task, status: 3 }]))
+  await Promise.all([desk.act(9, 'accept'), desk.act(9, 'accept')])
+  expect(desk.status.value).toBe(3)
+  expect(send.mock.calls[1][0].url).toContain('/cleaner/task/accept/9')
+  await desk.act(9, 'finish')
+  expect(send).toHaveBeenCalledTimes(3)
+  desk.confirming.value = 9
+  answer(null)
+  answer(result([]))
+  await desk.act(9, 'finish')
+  expect(send.mock.calls[3][0].url).toContain('/cleaner/task/finish/9')
+  expect(desk.rows.value).toEqual([])
+  expect(desk.status.value).toBe(2)
+})
+
+it.each([404, 409, 0])('rechecks the list after a failed write (%i), without replay', async code => {
+  const desk = await start()
+  answer(result([task]))
+  await desk.show()
+  if (code) answer(null, code)
+  else send.mockImplementationOnce(({ fail }) => fail())
+  answer(result([]))
+  await desk.act(9, 'accept')
+  expect(send.mock.calls.map(([r]) => r.method)).toEqual(['GET', 'POST', 'GET'])
+  expect(desk.notice.value).toBeTruthy()
+  expect(desk.rows.value).toEqual([])
+})
+
 it('clears denied tasks, drops only cleaner access and returns to the guest tab', async () => {
   const desk = await start(['clean:task:my', 'other'])
   answer(result([task]))

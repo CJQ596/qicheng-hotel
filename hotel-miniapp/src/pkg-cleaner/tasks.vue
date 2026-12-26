@@ -4,7 +4,7 @@ import { todayInShanghai } from '../utils/stay'
 import { createDesk } from './desk'
 import { labels, time, type Status } from './tasks'
 
-const { session, status, page, pageSize, total, rows, expanded, error, loading, load, show, hide, leave } = createDesk()
+const { session, busy, notice, act, confirming, status, page, pageSize, total, rows, expanded, error, loading, load, show, hide, leave } = createDesk()
 const filters: Status[] = [2, 3, 5]
 onShow(show)
 onHide(hide)
@@ -15,12 +15,13 @@ onPullDownRefresh(async () => { await load(); uni.stopPullDownRefresh() })
 <template>
   <view v-if="session.canClean && !session.checking" class="desk">
     <view class="summary">
-      <view class="bar"><text>{{ todayInShanghai() }}　我的任务</text><button class="refresh" @tap="load()">刷新 ↻</button></view>
+      <view class="bar"><text>{{ todayInShanghai() }}　我的任务</text><button class="refresh" :disabled="busy" @tap="load()">刷新 ↻</button></view>
       <view class="bar"><text class="heading">{{ labels[status] }}　{{ loading || error ? '—' : total }} 间</text></view>
     </view>
     <view class="tabs">
-      <button v-for="key in filters" :key="key" class="filter" :class="{ selected: status === key }" @tap="load(key, 1)">{{ labels[key] }}</button>
+      <button v-for="key in filters" :key="key" class="filter" :disabled="busy" :class="{ selected: status === key }" @tap="load(key, 1)">{{ labels[key] }}</button>
     </view>
+    <view v-if="notice" class="feedback">{{ notice }}</view>
     <view v-if="loading" class="empty">正在获取本人任务…</view>
     <view v-else-if="error" class="empty">{{ error }}<button @tap="load()">重试</button></view>
     <view v-else-if="!rows.length" class="empty">暂无{{ labels[status] }}任务</view>
@@ -34,10 +35,23 @@ onPullDownRefresh(async () => { await load(); uni.stopPullDownRefresh() })
         任务 #{{ task.id }}<text v-if="task.startTime">　开始 {{ time(task.startTime) }}</text>
       </view>
       <view v-if="task.errorDesc" class="reason">异常记录　{{ task.errorDesc }}</view>
+      <button v-if="task.status === 2" class="accept main" :disabled="busy" @tap="act(task.id, 'accept')">开始清扫</button>
+      <template v-if="task.status === 3">
+        <view v-if="confirming === task.id">
+          <view class="reason">{{ task.roomNum }} 房已清扫并检查完毕？确认后前台可再次分房。</view>
+          <view class="bar">
+            <button :disabled="busy" @tap="confirming = 0">继续清扫</button>
+            <button class="confirm main" :disabled="busy" @tap="act(task.id, 'finish')">确认完成</button>
+          </view>
+        </view>
+        <view v-else class="bar">
+          <button class="finish main" :disabled="busy" @tap="confirming = task.id">完成清扫</button>
+        </view>
+      </template>
     </view>
     <view v-if="total > pageSize" class="bar pager">
-      <button :disabled="page <= 1" @tap="load(status, page - 1)">上一页</button>{{ page }}
-      <button :disabled="page * pageSize >= total" @tap="load(status, page + 1)">下一页</button>
+      <button :disabled="busy || page <= 1" @tap="load(status, page - 1)">上一页</button>{{ page }}
+      <button :disabled="busy || page * pageSize >= total" @tap="load(status, page + 1)">下一页</button>
     </view>
     <button class="return" @tap="leave">返回住客端</button>
   </view>
@@ -62,5 +76,8 @@ button::after { border: 0; }
 .stamp, .empty { color: #526d63; font-size: 27rpx; line-height: 1.9; }
 .empty { text-align: center; padding: 72rpx 24rpx; }
 .reason { color: #874819; background: #fff3df; line-height: 1.6; padding: 20rpx; border-radius: 16rpx; margin-top: 20rpx; overflow-wrap: anywhere; }
+.task button { flex: 1; margin: 26rpx 0 0; }
+.main { color: white; background: #174c3e; }
+.feedback { padding: 0 8rpx 22rpx; color: #875024; line-height: 1.6; }
 .return { background: transparent; margin-top: 30rpx; }
 </style>

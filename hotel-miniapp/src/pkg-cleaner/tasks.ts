@@ -30,6 +30,19 @@ export async function myTasks(status: Status, pageNum: number) {
   return result
 }
 
+export type Action = 'accept' | 'finish'
+
+export function operate(task: Task, action: Action) {
+  const session = useSession()
+  if (!session.canClean || task.cleanerId !== session.user?.id ||
+      task.status !== (action === 'accept' ? 2 : 3)) {
+    throw new Error('请刷新本人任务后重试')
+  }
+  return session.authorized(token => request<void>('/cleaner/task/' + action + '/' + task.id, {
+    method: 'POST', header: { Authorization: 'Bearer ' + token }
+  }, true))
+}
+
 export function time(value?: string) {
   return value ? value.replace('T', ' ').slice(0, 16) : '暂无'
 }
