@@ -1,6 +1,6 @@
 # 栖程酒店 V2 微信小程序开发方案
 
-**当前进度**　M0、单店重构、[M1 游客查房](miniapp-m1/README.md)、[M2a 本机演示登录与会话](miniapp-m2a/README.md)、[M2b 预订与订单](miniapp-m2b/README.md)、[M3 会员与评价](miniapp-m3/README.md) 和 [M4 保洁](miniapp-m4/README.md) 已完成。M5 尚待实施，正式微信登录和真实支付不在当前范围。
+**当前进度**　M0、单店重构、[M1 游客查房](miniapp-m1/README.md)、[M2a 本机演示登录与会话](miniapp-m2a/README.md)、[M2b 预订与订单](miniapp-m2b/README.md)、[M3 会员与评价](miniapp-m3/README.md) 和 [M4 保洁](miniapp-m4/README.md) 已完成。[M5 联调](miniapp-m5/README.md)通过微信模拟器与 PC 本地演示验收。真机与正式发布未验证，正式微信登录和真实支付不在当前范围。
 
 **目标演示**　住客在微信选两晚、预订并模拟支付，前台在 PC 办理入住、退房和派工，保洁员在同一小程序接单、完成清扫，前台看到客房恢复空闲。住客可查看已完成订单并评价。
 
