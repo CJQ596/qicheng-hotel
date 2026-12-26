@@ -6,14 +6,14 @@
 
     <parent>
         <groupId>com.hotel</groupId>
-        <artifactId>IntelliHotel</artifactId>
+        <artifactId>qicheng-hotel</artifactId>
         <version>0.0.1-SNAPSHOT</version>
         <relativePath>../pom.xml</relativePath>
     </parent>
 
     <artifactId>hotel-server</artifactId>
     <name>hotel-server</name>
-    <description>IntelliHotel 后端服务模块</description>
+    <description>栖程酒店后端服务模块</description>
 
     <dependencies>
         <dependency>
@@ -118,7 +118,7 @@
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-maven-plugin</artifactId>
                 <configuration>
-                    <mainClass>com.hotel.system.IntelliHotelApplication</mainClass>
+                    <mainClass>com.hotel.system.QichengHotelApplication</mainClass>
                 </configuration>
             </plugin>
         </plugins>

@@ -11,7 +11,7 @@
     </parent>
 
     <groupId>com.hotel</groupId>
-    <artifactId>IntelliHotel</artifactId>
+    <artifactId>qicheng-hotel</artifactId>
     <version>0.0.1-SNAPSHOT</version>
     <packaging>pom</packaging>
     <name>Qicheng Hotel</name>
@@ -74,7 +74,7 @@
                     <groupId>org.springframework.boot</groupId>
                     <artifactId>spring-boot-maven-plugin</artifactId>
                     <configuration>
-                        <mainClass>com.hotel.system.IntelliHotelApplication</mainClass>
+                        <mainClass>com.hotel.system.QichengHotelApplication</mainClass>
                     </configuration>
                 </plugin>
             </plugins>

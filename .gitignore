@@ -27,3 +27,16 @@ application-dev.yaml
 
 # 运行时文件
 uploads/
+
+# 临时文件和本地备份
+*.tmp
+*.bak
+*.orig
+*.swp
+.DS_Store
+Thumbs.db
+*.pem
+*.p12
+*.pfx
+*.jks
+/backups/
