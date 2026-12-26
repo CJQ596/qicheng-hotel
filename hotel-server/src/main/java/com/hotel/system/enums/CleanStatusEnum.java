@@ -8,8 +8,8 @@ import java.util.Set;
 public enum CleanStatusEnum {
 
     PENDING_ASSIGN(1, "待分配", Set.of(2)),
-    ASSIGNED(2, "已分配", Set.of(3)),
-    IN_PROGRESS(3, "进行中", Set.of(4, 5)),
+    ASSIGNED(2, "已分配", Set.of(2, 3)),
+    IN_PROGRESS(3, "进行中", Set.of(2, 4, 5)),
     FINISHED(4, "已完成", Set.of()),
     ERROR(5, "异常", Set.of(2));
 

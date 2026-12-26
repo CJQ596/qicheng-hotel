@@ -13,6 +13,7 @@ public class CleanTask {
 
     @TableId(type = IdType.AUTO)
     private Long id;
+    private Long version;
 
     private Long roomId;
 

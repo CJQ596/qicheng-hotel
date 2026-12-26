@@ -6,6 +6,7 @@ import com.hotel.system.annotation.RequiresPerm;
 import com.hotel.system.common.PageQuery;
 import com.hotel.system.common.R;
 import com.hotel.system.dto.CleanTaskAssignDTO;
+import com.hotel.system.dto.CleanTaskTransferDTO;
 import com.hotel.system.dto.CleanTaskCreateDTO;
 import com.hotel.system.service.CleanTaskService;
 import com.hotel.system.vo.CleanTaskVO;
@@ -32,7 +33,6 @@ public class AdminCleanController {
     }
 
     @Operation(summary = "分配任务给保洁员")
-    @LogRecord("分配保洁任务")
     @RequiresPerm("clean:task:manage")
     @PostMapping("/task/assign")
     public R<Void> assignTask(@RequestBody CleanTaskAssignDTO dto) {
@@ -41,11 +41,17 @@ public class AdminCleanController {
     }
 
     @Operation(summary = "重新分配异常任务")
-    @LogRecord("重新分配保洁任务")
     @RequiresPerm("clean:task:manage")
     @PostMapping("/task/reassign")
     public R<Void> reassignTask(@RequestBody CleanTaskAssignDTO dto) {
         cleanTaskService.reassignTask(dto);
+        return R.success();
+    }
+
+    @PostMapping("/task/transfer")
+    @RequiresPerm("clean:task:manage")
+    public R<Void> transfer(@RequestBody CleanTaskTransferDTO dto) {
+        cleanTaskService.transfer(dto);
         return R.success();
     }
 
@@ -54,8 +60,9 @@ public class AdminCleanController {
     @GetMapping("/task/page")
     public R<Page<CleanTaskVO>> page(PageQuery pageQuery,
                                      @RequestParam(required = false) Integer status,
-                                     @RequestParam(required = false) Long cleanerId) {
-        Page<CleanTaskVO> page = cleanTaskService.page(pageQuery, status, cleanerId);
+                                     @RequestParam(required = false) Long cleanerId,
+                                     @RequestParam(defaultValue="false") boolean unfinished) {
+        Page<CleanTaskVO> page = cleanTaskService.page(pageQuery, status, cleanerId, unfinished);
         return R.success(page);
     }
 }

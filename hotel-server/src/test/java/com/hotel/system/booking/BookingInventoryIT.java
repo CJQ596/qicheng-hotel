@@ -3,6 +3,7 @@ package com.hotel.system.booking;
 import com.hotel.system.common.BusinessException;
 import com.hotel.system.dto.OrderCreateDTO;
 import com.hotel.system.dto.StaffRequest.*;
+import com.hotel.system.dto.CleanTaskTransferDTO;
 import com.hotel.system.service.CleanerDirectory;
 import com.hotel.system.service.CleanerStaffService;
 import com.hotel.system.util.UserContext;
@@ -380,12 +381,13 @@ class BookingInventoryIT {
         assertThatThrownBy(() -> cleaning.createTask(duplicate)).isInstanceOf(BusinessException.class);
         var dispatch = new com.hotel.system.dto.CleanTaskAssignDTO();
         dispatch.setTaskId(task);
+        dispatch.setVersion(0L);
+        long admin = account("13900007770","超级管理员");
+        UserContext.setUserId(admin);
         dispatch.setCleanerId(userId);
         assertThatThrownBy(() -> cleaning.assignTask(dispatch)).isInstanceOf(BusinessException.class);
         for (String phone : List.of("13900007771", "13900007772")) {
-            jdbc.update("INSERT INTO user(phone,username,status) VALUES(?,'保洁',1)", phone);
-            jdbc.update("INSERT INTO user_role(user_id,role_id) SELECT id,3 FROM user WHERE phone=?", phone);
-            jdbc.update("INSERT INTO cleaner(user_id,cleaner_no,name,status) SELECT id,CONCAT('BJ',LPAD(id,6,'0')),username,1 FROM user WHERE phone=?",phone);
+            staff.hire(new Hire(account(phone,null),phone,"保洁",null));
         }
         Long first = jdbc.queryForObject("SELECT id FROM user WHERE phone='13900007771'", Long.class);
         Long second = jdbc.queryForObject("SELECT id FROM user WHERE phone='13900007772'", Long.class);
@@ -393,21 +395,26 @@ class BookingInventoryIT {
         cleaning.assignTask(dispatch);
         try {
             com.hotel.system.util.UserContext.setUserId(second);
-            assertThatThrownBy(() -> cleaning.acceptTask(task)).isInstanceOf(BusinessException.class);
+            assertThatThrownBy(() -> cleaning.acceptTask(task,1L)).isInstanceOf(BusinessException.class);
             com.hotel.system.util.UserContext.setUserId(first);
-            cleaning.acceptTask(task);
+            cleaning.acceptTask(task,1L);
             var error = new com.hotel.system.dto.CleanTaskErrorDTO();
             error.setTaskId(task);
+            error.setVersion(2L);
             error.setErrorDesc("需补充布草");
             cleaning.reportError(error);
+            UserContext.setUserId(admin);
             dispatch.setCleanerId(second);
+            dispatch.setVersion(3L);
+            dispatch.setFromUserId(first);
             cleaning.reassignTask(dispatch);
-            assertThatThrownBy(() -> cleaning.acceptTask(task)).isInstanceOf(BusinessException.class);
+            UserContext.setUserId(first);
+            assertThatThrownBy(() -> cleaning.acceptTask(task,1L)).isInstanceOf(BusinessException.class);
             assertThat(jdbc.queryForObject("SELECT status FROM room WHERE id=?", Integer.class, room)).isEqualTo(3);
             com.hotel.system.util.UserContext.setUserId(second);
-            cleaning.acceptTask(task);
-            cleaning.finishTask(task);
-            assertThatThrownBy(() -> cleaning.finishTask(task)).isInstanceOf(BusinessException.class);
+            cleaning.acceptTask(task,4L);
+            cleaning.finishTask(task,5L);
+            assertThatThrownBy(() -> cleaning.finishTask(task,5L)).isInstanceOf(BusinessException.class);
             assertThat(jdbc.queryForObject("SELECT status FROM room WHERE id=?", Integer.class, room)).isEqualTo(1);
         } finally {
             com.hotel.system.util.UserContext.clear();
@@ -634,6 +641,98 @@ class BookingInventoryIT {
             assertThat(staff.history(id,1,10).getTotal()).isEqualTo(3);
             assertThat(directory.eligible(worker)).isTrue();
         } finally { UserContext.clear(); }
+    }
+
+    private long makeTask() {
+        var dto = new com.hotel.system.dto.CleanTaskCreateDTO();
+        dto.setRoomId(jdbc.queryForObject("SELECT MIN(id) FROM room WHERE room_type_id=? AND status=1",Long.class,roomTypeId));
+        return cleaning.createTask(dto).getId();
+    }
+
+    private void assign(long task,long worker) {
+        var dto = new com.hotel.system.dto.CleanTaskAssignDTO();
+        dto.setTaskId(task);
+        dto.setCleanerId(worker);
+        dto.setVersion(0L);
+        cleaning.assignTask(dto);
+    }
+
+    @Test
+    void handoverRequiresStopAndRejectsStaleOwnerEvenAfterTransferBack() {
+        long admin = account("13900007911","超级管理员");
+        long a = account("13900007912",null), b = account("13900007913",null);
+        UserContext.setUserId(admin);
+        try {
+            long id = ((Number)staff.hire(new Hire(a,"13900007912","甲",null)).get("staffId")).longValue();
+            staff.hire(new Hire(b,"13900007913","乙",null));
+            long task = makeTask();
+            assign(task,a);
+            assertThatThrownBy(()->staff.change(id,0L,false)).isInstanceOf(BusinessException.class);
+            cleaning.transfer(new CleanTaskTransferDTO(task,a,b,2,1L,false));
+            cleaning.transfer(new CleanTaskTransferDTO(task,b,a,2,2L,false));
+            UserContext.setUserId(a);
+            assertThatThrownBy(()->cleaning.acceptTask(task,1L)).isInstanceOf(BusinessException.class);
+            cleaning.acceptTask(task,3L);
+            UserContext.setUserId(admin);
+            assertThatThrownBy(()->cleaning.transfer(new CleanTaskTransferDTO(task,a,b,3,4L,false)))
+                    .isInstanceOf(BusinessException.class);
+            cleaning.transfer(new CleanTaskTransferDTO(task,a,b,3,4L,true));
+            staff.change(id,0L,false);
+            UserContext.setUserId(a);
+            assertThatThrownBy(()->cleaning.finishTask(task,4L)).isInstanceOf(BusinessException.class);
+            assertThat(cleaning.getById(task).getStartTime()).isNull();
+            assertThat(cleaning.getById(task).getCleanerId()).isEqualTo(b);
+            assertThat(cleaning.getById(task).getVersion()).isEqualTo(5L);
+            assertThat(jdbc.queryForObject("SELECT status FROM room WHERE id=?",Integer.class,cleaning.getById(task).getRoomId())).isEqualTo(3);
+        } finally { UserContext.clear(); }
+    }
+
+    @Autowired private org.springframework.transaction.PlatformTransactionManager transactions;
+
+    @Test
+    void assignmentAndResignationSerializeInEitherOrder() throws Exception {
+        var tx = new org.springframework.transaction.support.TransactionTemplate(transactions);
+        tx.setIsolationLevel(org.springframework.transaction.TransactionDefinition.ISOLATION_READ_COMMITTED);
+        long admin = account("13900007921","超级管理员");
+        UserContext.setUserId(admin);
+        var pool = Executors.newSingleThreadExecutor();
+        try {
+            for (boolean leaveFirst : List.of(true,false)) {
+                String number = leaveFirst ? "13900007922" : "13900007923";
+                long worker = account(number,null);
+                long id = ((Number)staff.hire(new Hire(worker,number,"员工",null)).get("staffId")).longValue();
+                long task = makeTask();
+                Runnable leave = ()->staff.change(id,0L,false);
+                Runnable dispatch = ()->assign(task,worker);
+                var started = new CountDownLatch(1);
+                Future<Integer> second = tx.execute(status -> {
+                    (leaveFirst ? leave : dispatch).run();
+                    var future = pool.submit(()->{
+                        UserContext.setUserId(admin);
+                        started.countDown();
+                        try {
+                            (leaveFirst ? dispatch : leave).run();
+                            return 200;
+                        } catch (BusinessException ex) {
+                            return ex.getCode();
+                        } finally { UserContext.clear(); }
+                    });
+                    try { assertThat(started.await(5,TimeUnit.SECONDS)).isTrue(); }
+                    catch (InterruptedException ex) { throw new AssertionError(ex); }
+                    return future;
+                });
+                assertThat(second.get(10,TimeUnit.SECONDS)).isEqualTo(409);
+                assertThat(directory.eligible(worker)).isEqualTo(!leaveFirst);
+                assertThat(cleaning.getById(task).getStatus()).isEqualTo(leaveFirst ? 1 : 2);
+                assertThat(cleaning.getById(task).getCleanerId()).isEqualTo(leaveFirst ? null : worker);
+                if (!leaveFirst) {
+                    UserContext.setUserId(worker);
+                    cleaning.acceptTask(task,1L);
+                    cleaning.finishTask(task,2L);
+                    UserContext.setUserId(admin);
+                }
+            }
+        } finally { pool.shutdownNow(); UserContext.clear(); }
     }
 
     // ==================== 辅助 ====================

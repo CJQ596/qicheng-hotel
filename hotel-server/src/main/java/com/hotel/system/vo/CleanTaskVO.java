@@ -8,6 +8,8 @@ import java.time.LocalDateTime;
 public class CleanTaskVO {
 
     private Long id;
+    private Long version;
+    private String cleanerNo;
 
     private Long roomId;
     private Integer floor;

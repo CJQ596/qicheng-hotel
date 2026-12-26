@@ -29,12 +29,14 @@ public class CleanerCleanController {
         return R.success(page);
     }
 
+    public record Action(Long version) {}
+
     @Operation(summary = "接单/开始清扫")
     @LogRecord("保洁员接单")
     @RequiresPerm("clean:task:my")
     @PostMapping("/task/accept/{id}")
-    public R<Void> acceptTask(@PathVariable Long id) {
-        cleanTaskService.acceptTask(id);
+    public R<Void> acceptTask(@PathVariable Long id, @RequestBody(required=false) Action action) {
+        cleanTaskService.acceptTask(id,action==null ? null : action.version());
         return R.success();
     }
 
@@ -42,8 +44,8 @@ public class CleanerCleanController {
     @LogRecord("保洁员完成清扫")
     @RequiresPerm("clean:task:my")
     @PostMapping("/task/finish/{id}")
-    public R<Void> finishTask(@PathVariable Long id) {
-        cleanTaskService.finishTask(id);
+    public R<Void> finishTask(@PathVariable Long id, @RequestBody(required=false) Action action) {
+        cleanTaskService.finishTask(id,action==null ? null : action.version());
         return R.success();
     }
 

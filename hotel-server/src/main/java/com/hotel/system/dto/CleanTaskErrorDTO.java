@@ -6,6 +6,7 @@ import lombok.Data;
 public class CleanTaskErrorDTO {
 
     private Long taskId;
+    private Long version;
 
     private String errorDesc;
 }
