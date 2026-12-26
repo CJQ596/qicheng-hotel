@@ -10,6 +10,10 @@ const exiting = ref(false)
 const name = computed(() => session.user?.username?.replace(/1\d{10}/g, '住客') || '栖程住客')
 const phone = computed(() => session.user?.phone.replace(/^(\d{3})\d+(\d{4})$/, '$1 **** $2'))
 
+function open(page: 'profile') {
+  uni.navigateTo({ url: '/pkg-member/' + page })
+}
+
 async function exit(switching: boolean) {
   if (exiting.value) return
   exiting.value = true
@@ -32,11 +36,12 @@ async function exit(switching: boolean) {
       <view v-else-if="session.checking" class="description">正在验证登录状态…</view>
       <template v-else-if="session.user">
         <view class="profile">
-          <view class="avatar">{{ name.slice(0, 1) }}</view>
+          <view class="avatar">{{ Array.from(name)[0] }}</view>
           <view class="identity">
             <view class="title">{{ name }}</view>
             <view class="description phone">{{ phone }}</view>
           </view>
+          <text class="edit" @tap="open('profile')">编辑昵称 ›</text>
         </view>
         <view class="permissions">
           <text>账号权限</text>
@@ -66,6 +71,7 @@ async function exit(switching: boolean) {
 </style>
 
 <style scoped>
+.edit { padding: 20rpx 0 20rpx 16rpx; font-size: 26rpx; color: #125641; }
 .profile, .permissions { display: flex; align-items: center; }
 .avatar { background: #174c3e; color: #f5d79e; font: bold 48rpx/116rpx serif; text-align: center; width: 116rpx; border-radius: 50%; }
 .identity { flex: 1; min-width: 0; margin-left: 28rpx; }

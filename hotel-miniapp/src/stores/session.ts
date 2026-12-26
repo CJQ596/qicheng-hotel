@@ -129,6 +129,12 @@ export const useSession = defineStore('session', () => {
     return send(active, operation)
   }
 
+  async function rename(value: string) {
+    const owner = active
+    const username = await authorized(token => auth.updateName(token, value))
+    if (owner === active && user.value) user.value = { ...user.value, username }
+  }
+
   async function logout() {
     const previous = active
     clear()
@@ -142,5 +148,5 @@ export const useSession = defineStore('session', () => {
     }
   }
 
-  return { user, checking, canRetry, notice, login, cancelLogin, restore, authorized, logout }
+  return { user, checking, canRetry, notice, login, cancelLogin, restore, authorized, rename, logout }
 })

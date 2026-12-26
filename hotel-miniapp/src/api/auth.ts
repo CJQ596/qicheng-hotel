@@ -30,6 +30,15 @@ export async function login(phone: string, code: string) {
   return form('/api/user/login', { phone, code })
 }
 
+export async function updateName(token: string, value: string) {
+  const username = value.trim()
+  if (!username || username.length > 20) throw new Error('昵称应为 1 至 20 个字')
+  await request<void>('/user/member/profile', {
+    method: 'PUT', data: { username }, header: { Authorization: 'Bearer ' + token }
+  }, true)
+  return username
+}
+
 export const refresh = (refreshToken: string) => form('/api/token/refresh', { refreshToken })
 
 export const logout = (token: string) => request<void>('/api/logout', {

@@ -20,6 +20,11 @@
       { "path": "confirm", "style": { "navigationBarTitleText": "确认预订" } },
       { "path": "order", "style": { "navigationBarTitleText": "订单详情" } }
     ]
+  }, {
+    "root": "pkg-member",
+    "pages": [
+      { "path": "profile", "style": { "navigationBarTitleText": "编辑资料" } }
+    ]
   }],
   "globalStyle": {
     "navigationBarBackgroundColor": "#123d36",

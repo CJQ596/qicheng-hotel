@@ -4,7 +4,7 @@ import { useSession } from '../src/stores/session'
 import * as auth from '../src/api/auth'
 import { ApiError } from '../src/api/request'
 
-vi.mock('../src/api/auth', () => ({ login: vi.fn(), refresh: vi.fn(), logout: vi.fn() }))
+vi.mock('../src/api/auth', () => ({ login: vi.fn(), refresh: vi.fn(), updateName: vi.fn(), logout: vi.fn() }))
 
 const saved = new Map<string, string>()
 const key = 'qicheng:session:test:http://127.0.0.1:8080'
@@ -48,6 +48,13 @@ async function signedIn() {
   await store.login('phone', 'input')
   return store
 }
+
+it('renames the current user without losing permissions', async () => {
+  const store = await signedIn()
+  vi.mocked(auth.updateName).mockResolvedValue('小栖')
+  await store.rename('小栖')
+  expect(store.user).toMatchObject({ username: '小栖', permissions: ['old'] })
+})
 
 it('keeps guests anonymous and persists only the environment-specific refresh token', async () => {
   saved.set('other', 'untouched')
