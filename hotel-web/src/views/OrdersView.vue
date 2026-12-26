@@ -64,7 +64,11 @@ let timer: number | undefined
 onUnmounted(() => window.clearInterval(timer))
 
 async function refreshTrade(order: OrderVO, manual = true) {
-  if (checking.value || !order.sandboxEnabled) return
+  if (checking.value) return
+  if (!order.sandboxEnabled) {
+    ElMessage.warning('当前服务未开启支付宝沙箱，请联系前台核实')
+    return
+  }
   checking.value = true
   try {
     const updated = await sandboxAction(order, 'sync')
@@ -122,6 +126,10 @@ async function publish(order: OrderVO) {
 }
 
 async function refund(order: OrderVO) {
+  if (isSandbox(order) && !order.sandboxEnabled) {
+    ElMessage.warning('当前服务未开启支付宝沙箱，请联系前台核实')
+    return
+  }
   const message = isSandbox(order)
     ? '将原路退回沙箱款项 ' + formatMoney(order.payPrice ?? order.totalPrice) + '，收回赠送积分，退款成功后释放房量。是否继续？'
     : '模拟退款将释放房量并撤销本次积分变动，是否继续？'
@@ -291,11 +299,11 @@ async function openDetail(order: OrderVO) {
         </section>
         <p v-else-if="isSandbox(paying)">当前服务未开启支付宝沙箱，请联系前台核实。</p>
         <template v-if="!isSandbox(paying)">
-        <strong>模拟支付</strong>
-        <p>积分抵扣 · 每 100 分抵 1 元，可用 {{ available }} 分</p>
-        <el-input-number v-model="points" :precision="0" :min="0" :max="Math.min(available, Math.floor((paying.payPrice ?? paying.totalPrice)*100))" />
-        <p>应付 {{ formatMoney((paying.payPrice ?? paying.totalPrice) - (points || 0)/100) }}</p>
-        <el-button type="primary" :loading="!!actingId" @click="handlePay(paying)">继续模拟支付</el-button>
+          <strong>模拟支付</strong>
+          <p>积分抵扣 · 每 100 分抵 1 元，可用 {{ available }} 分</p>
+          <el-input-number v-model="points" :precision="0" :min="0" :max="Math.min(available, Math.floor((paying.payPrice ?? paying.totalPrice)*100))" />
+          <p>应付 {{ formatMoney((paying.payPrice ?? paying.totalPrice) - (points || 0)/100) }}</p>
+          <el-button type="primary" :loading="!!actingId" @click="handlePay(paying)">继续模拟支付</el-button>
         </template>
       </div>
     </el-dialog>

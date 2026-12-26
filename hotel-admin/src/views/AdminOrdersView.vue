@@ -25,7 +25,8 @@ const statusOptions = [
   { label: '已确认', value: 3 },
   { label: '入住中', value: 4 },
   { label: '已完成', value: 5 },
-  { label: '已取消', value: 6 }
+  { label: '已取消', value: 6 },
+  { label: '已退款', value: 7 }
 ]
 
 async function load() {
@@ -188,7 +189,7 @@ onMounted(load)
         <el-table-column label="状态" width="98">
           <template #default="{ row }">
             <el-tag :type="orderStatusType(row.orderStatus)" size="small">
-              {{ orderStatusLabel(row.orderStatus) }}
+              {{ row.payStatus === 3 ? '退款处理中' : orderStatusLabel(row.orderStatus) }}
             </el-tag>
           </template>
         </el-table-column>
@@ -196,7 +197,7 @@ onMounted(load)
         <el-table-column label="操作" width="110" fixed="right">
           <template #default="{ row }">
             <el-button
-              v-if="row.orderStatus === 2 || row.orderStatus === 3"
+              v-if="row.payStatus === 1 && [2, 3].includes(row.orderStatus)"
               link
               type="success"
               :loading="actingId === row.id"
@@ -215,7 +216,7 @@ onMounted(load)
               办理退房
             </el-button>
             <el-button
-              v-if="row.orderStatus === 1"
+              v-if="row.orderStatus === 1 && row.payType !== 'ALIPAY_SANDBOX'"
               link
               type="danger"
               :loading="actingId === row.id"
@@ -223,6 +224,7 @@ onMounted(load)
             >
               取消
             </el-button>
+            <span v-if="row.orderStatus === 1 && row.payType === 'ALIPAY_SANDBOX'" class="muted">住客网页处理</span>
           </template>
         </el-table-column>
       </el-table>
