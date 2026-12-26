@@ -68,14 +68,6 @@ export interface RoomTypeDetailVO extends RoomTypeVO {
   days?: DayStock[]
 }
 
-export interface RoomVO {
-  id: number
-  roomTypeId: number
-  roomNum: string
-  floor?: number | null
-  status: number
-}
-
 export interface OrderVO {
   id: number
   orderNo: string

@@ -1,5 +1,5 @@
 import { api } from './http'
-import type { HotelInfo, RoomAvailability, RoomTypeVO, RoomTypeDetailVO, RoomVO } from '@/types'
+import type { HotelInfo, RoomAvailability, RoomTypeVO, RoomTypeDetailVO } from '@/types'
 
 export function getHotel() {
   return api.get<HotelInfo>('/user/hotel')
@@ -21,12 +21,4 @@ export function getAvailability(roomTypeId: number, checkIn: string, checkOut: s
     checkIn,
     checkOut
   })
-}
-
-export function getAvailableRooms(roomTypeId: number) {
-  return api.get<RoomVO[]>('/user/room/available', { roomTypeId })
-}
-
-export function getAvailableRoomsByDate(roomTypeId: number, checkIn: string, checkOut: string) {
-  return api.get<RoomVO[]>('/user/room/available/byDate', { roomTypeId, checkIn, checkOut })
 }
