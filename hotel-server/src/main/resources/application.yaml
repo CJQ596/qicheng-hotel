@@ -50,6 +50,8 @@ mybatis-plus:
   type-aliases-package: com.hotel.system.entity
   configuration:
     map-underscore-to-camel-case: true
+    local-cache-scope: statement
+    call-setters-on-nulls: true
   global-config:
     db-config:
       id-type: auto

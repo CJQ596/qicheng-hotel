@@ -23,7 +23,6 @@ import com.hotel.system.dto.CleanTaskTransferDTO;
 import java.util.Objects;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.BeanUtils;
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -31,7 +30,6 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.HashMap;
-import java.util.Collections;
 
 import static com.hotel.system.enums.CleanStatusEnum.*;
 
@@ -42,7 +40,6 @@ public class CleanTaskServiceImpl extends ServiceImpl<CleanTaskMapper, CleanTask
     private final RoomService rooms;
     private final CleanerDirectory directory;
     private final CleanerAuditService audit;
-    private final JdbcTemplate db;
 
     @Override
     public CleanTaskVO createTask(CleanTaskCreateDTO dto) {
@@ -75,13 +72,10 @@ public class CleanTaskServiceImpl extends ServiceImpl<CleanTaskMapper, CleanTask
     private CleanTask lock(Long id, Long owner, int status, Long version, boolean own) {
         if (id == null || version == null || version < 0)
             throw new BusinessException(409, "请更新客户端并重新打开任务");
-        var roomIds = db.queryForList("SELECT room_id FROM clean_task WHERE id=?",Long.class,id);
+        var roomIds = baseMapper.roomIds(id);
         if (roomIds.isEmpty()) throw new BusinessException(404,"任务不存在");
         Room room = rooms.lambdaQuery().eq(Room::getId,roomIds.get(0)).last("FOR UPDATE").one();
-        // 任务更新走 JDBC。同一事务内再次锁定时也用 JDBC，避免复用 MyBatis 一级缓存的旧归属。
-        var rows = db.query("SELECT * FROM clean_task WHERE id=? FOR UPDATE",
-                new org.springframework.jdbc.core.BeanPropertyRowMapper<>(CleanTask.class),id);
-        CleanTask task = rows.isEmpty() ? null : rows.get(0);
+        CleanTask task = baseMapper.lockTask(id);
         if (task == null || (own && !Objects.equals(task.getCleanerId(),owner)))
             throw new BusinessException(404,"任务不存在或不属于你");
         if (!Objects.equals(task.getCleanerId(),owner) || !task.getVersion().equals(version)
@@ -128,20 +122,14 @@ public class CleanTaskServiceImpl extends ServiceImpl<CleanTaskMapper, CleanTask
         directory.require(CleanerDirectory.DISPATCH);
         if (!directory.eligible(to)) throw new BusinessException(409,"接收人已不可派工，请刷新");
         CleanTask task = lock(id,from,status,version,false);
-        if (db.update("""
-            UPDATE clean_task SET status=2,cleaner_id=?,assign_time=?,start_time=NULL,finish_time=NULL,version=version+1
-            WHERE id=? AND version=? AND status=? AND cleaner_id <=> ?
-            """,to,LocalDateTime.now(StayDates.ZONE),id,version,status,from)!=1) conflict();
+        if (baseMapper.assign(to,LocalDateTime.now(StayDates.ZONE),id,version,status,from)!=1) conflict();
         audit.dispatch(action,title,id,from,to,status,version+1,task.getStartTime());
     }
 
     @Override
     public void acceptTask(Long id,Long version) {
         CleanTask task = mine(id,ASSIGNED,version);
-        if (db.update("""
-            UPDATE clean_task SET status=3,start_time=?,version=version+1
-            WHERE id=? AND version=? AND status=2 AND cleaner_id=?
-            """,LocalDateTime.now(StayDates.ZONE),id,version,task.getCleanerId())!=1) conflict();
+        if (baseMapper.accept(LocalDateTime.now(StayDates.ZONE),id,version,task.getCleanerId())!=1) conflict();
     }
 
     @Override
@@ -150,10 +138,7 @@ public class CleanTaskServiceImpl extends ServiceImpl<CleanTaskMapper, CleanTask
         String reason = dto.getErrorDesc();
         if (reason == null || reason.isBlank() || reason.strip().length()>255)
             throw new BusinessException("请填写 1 至 255 字的异常说明");
-        if (db.update("""
-            UPDATE clean_task SET status=5,error_desc=?,version=version+1
-            WHERE id=? AND version=? AND status=3 AND cleaner_id=?
-            """,reason.strip(),task.getId(),dto.getVersion(),task.getCleanerId())!=1) conflict();
+        if (baseMapper.reportError(reason.strip(),task.getId(),dto.getVersion(),task.getCleanerId())!=1) conflict();
     }
 
     @Override
@@ -163,10 +148,7 @@ public class CleanTaskServiceImpl extends ServiceImpl<CleanTaskMapper, CleanTask
                 .eq(Room::getStatus, RoomStatusEnum.CLEANING.getCode())
                 .set(Room::getStatus, RoomStatusEnum.FREE.getCode()).update())
             throw new BusinessException(409,"房态已变更，请联系前台");
-        if (db.update("""
-            UPDATE clean_task SET status=4,finish_time=?,version=version+1
-            WHERE id=? AND version=? AND status=3 AND cleaner_id=?
-            """,LocalDateTime.now(StayDates.ZONE),id,version,task.getCleanerId())!=1) conflict();
+        if (baseMapper.finish(LocalDateTime.now(StayDates.ZONE),id,version,task.getCleanerId())!=1) conflict();
     }
 
     @Override
@@ -200,16 +182,12 @@ public class CleanTaskServiceImpl extends ServiceImpl<CleanTaskMapper, CleanTask
             view.setStatusDesc(CleanStatusEnum.getDescByCode(task.getStatus()));
             views.put(task.getId(), view);
         });
-        String placeholders = String.join(",", Collections.nCopies(tasks.size(), "?"));
-        db.query("""
-            SELECT c.id,r.floor,COALESCE(s.name,u.username),s.cleaner_no FROM clean_task c JOIN room r ON c.room_id=r.id
-            LEFT JOIN user u ON u.id=c.cleaner_id LEFT JOIN cleaner s ON s.user_id=c.cleaner_id
-            WHERE c.id IN (""" + placeholders + ")", rs -> {
-                CleanTaskVO view = views.get(rs.getLong(1));
-                view.setFloor(rs.getInt(2));
-                view.setCleanerName(rs.getString(3));
-                view.setCleanerNo(rs.getString(4));
-            }, views.keySet().toArray());
+        for (CleanTaskVO detail : baseMapper.details(views.keySet())) {
+            CleanTaskVO view = views.get(detail.getId());
+            view.setFloor(detail.getFloor());
+            view.setCleanerName(detail.getCleanerName());
+            view.setCleanerNo(detail.getCleanerNo());
+        }
         return tasks.stream().map(t -> views.get(t.getId())).toList();
     }
 }

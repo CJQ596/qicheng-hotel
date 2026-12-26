@@ -615,6 +615,18 @@ class BookingInventoryIT {
     }
 
     @Test
+    void operationsQueriesKeepTheirResponseFields() {
+        assertThat(operations.overview()).containsKeys("arrivals", "staying", "departures", "revenue", "trend");
+        assertThat(operations.typeOptions()).isNotEmpty();
+        assertThat(operations.rooms()).isNotEmpty();
+        assertThat(operations.dispatch()).containsKeys("rooms", "staff");
+        assertThat(operations.accounts("")).isNotNull();
+        assertThat(operations.members()).isNotNull();
+    }
+
+    @Autowired private com.hotel.system.service.OperationsService operations;
+
+    @Test
     void staffLifecyclePreservesGuestAndOtherRoles() {
         long admin = account("13900007801","超级管理员");
         long worker = account("13900007802","前台操作员");

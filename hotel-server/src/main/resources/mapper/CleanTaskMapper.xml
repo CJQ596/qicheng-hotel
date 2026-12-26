@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.hotel.system.mapper.CleanTaskMapper">
+
+    <select id="roomIds" resultType="java.lang.Long">
+        SELECT room_id FROM clean_task WHERE id=#{id}
+    </select>
+
+    <select id="lockTask" resultType="com.hotel.system.entity.CleanTask" flushCache="true" useCache="false">
+        SELECT * FROM clean_task WHERE id=#{id} FOR UPDATE
+    </select>
+
+    <update id="assign">
+        UPDATE clean_task SET status=2,cleaner_id=#{to},assign_time=#{now},start_time=NULL,finish_time=NULL,version=version+1
+        WHERE id=#{id} AND version=#{version} AND status=#{status} AND cleaner_id &lt;=&gt; #{from}
+    </update>
+
+    <update id="accept">
+        UPDATE clean_task SET status=3,start_time=#{now},version=version+1
+        WHERE id=#{id} AND version=#{version} AND status=2 AND cleaner_id=#{owner}
+    </update>
+
+    <update id="reportError">
+        UPDATE clean_task SET status=5,error_desc=#{reason},version=version+1
+        WHERE id=#{id} AND version=#{version} AND status=3 AND cleaner_id=#{owner}
+    </update>
+
+    <update id="finish">
+        UPDATE clean_task SET status=4,finish_time=#{now},version=version+1
+        WHERE id=#{id} AND version=#{version} AND status=3 AND cleaner_id=#{owner}
+    </update>
+
+    <select id="details" resultType="com.hotel.system.vo.CleanTaskVO">
+        SELECT c.id,r.floor,COALESCE(s.name,u.username) cleanerName,s.cleaner_no cleanerNo
+        FROM clean_task c JOIN room r ON c.room_id=r.id
+        LEFT JOIN user u ON u.id=c.cleaner_id LEFT JOIN cleaner s ON s.user_id=c.cleaner_id
+        WHERE c.id IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+    </select>
+</mapper>
