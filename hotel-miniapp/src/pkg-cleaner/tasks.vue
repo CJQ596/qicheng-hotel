@@ -2,7 +2,7 @@
 import { onLoad, onShow, onHide, onUnload, onPullDownRefresh } from '@dcloudio/uni-app'
 import { todayInShanghai } from '../utils/stay'
 import { createDesk } from './desk'
-import { labels, time, validReason, type Status } from './tasks'
+import { labels, maskedReason, time, validReason, type Status } from './tasks'
 
 const {
   session, busy, notice, act, confirming, reporting, reason, report,
@@ -27,7 +27,7 @@ onPullDownRefresh(async () => { await load(); uni.stopPullDownRefresh() })
 
 <template>
   <view v-if="session.canClean && !session.checking" class="desk">
-    <view class="summary">
+    <view class="summary" :class="{ archive: status === 4 }">
       <view class="bar"><text>{{ todayInShanghai() }}　{{ status === 4 ? '完成记录' : '我的任务' }}</text><button class="refresh" :disabled="busy" @tap="load()">刷新 ↻</button></view>
       <view class="bar"><text class="heading">{{ labels[status] }}　{{ loading || error ? '—' : total }} 间</text>
         <button v-if="status !== 4" class="history" :disabled="busy" @tap="history">完成记录 ›</button>
@@ -50,7 +50,7 @@ onPullDownRefresh(async () => { await load(); uni.stopPullDownRefresh() })
       <view v-if="expanded === task.id" class="stamp">
         任务 #{{ task.id }}<text v-if="task.startTime">　开始 {{ time(task.startTime) }}</text>
       </view>
-      <view v-if="task.errorDesc" class="reason">异常记录　{{ task.errorDesc }}</view>
+      <view v-if="task.errorDesc" class="reason">异常记录　{{ maskedReason(task.errorDesc) }}</view>
       <button v-if="task.status === 2" class="accept main" :disabled="busy" @tap="act(task.id, 'accept')">开始清扫</button>
       <template v-if="task.status === 3">
         <view v-if="reporting === task.id" class="report">
@@ -91,6 +91,7 @@ button::after { border: 0; }
 .summary { background: #14483e; color: #f7e3bc; padding-top: 12rpx; font-size: 26rpx; }
 .bar, .tabs { display: flex; align-items: center; justify-content: space-between; gap: 18rpx; }
 .heading { font-size: 46rpx; font-weight: 650; }
+.summary.archive { margin-bottom: 26rpx; }
 .summary .heading { color: white; }
 .summary button { padding: 0 4rpx; color: inherit; margin: 0; background: transparent; font-size: 27rpx; }
 .tabs { background: #e6ece6; border-radius: 22rpx; padding: 8rpx; margin: 26rpx 0; gap: 0; }

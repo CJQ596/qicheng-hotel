@@ -52,6 +52,11 @@ export function operate(task: Task, action: Action, reason: string) {
   }, true))
 }
 
+// 异常说明来自其他员工，避免直接展示误填的手机号和证件号码。
+export function maskedReason(text: string) {
+  return text.replace(/\d{17}[\dXx]|1\d{10}/g, '***')
+}
+
 export function time(value?: string) {
   return value ? value.replace('T', ' ').slice(0, 16) : '暂无'
 }

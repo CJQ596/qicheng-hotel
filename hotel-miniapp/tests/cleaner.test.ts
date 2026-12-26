@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 import { effectScope } from 'vue'
 import { useSession } from '../src/stores/session'
-import { validReason } from '../src/pkg-cleaner/tasks'
+import { maskedReason, validReason } from '../src/pkg-cleaner/tasks'
 import { createDesk } from '../src/pkg-cleaner/desk'
 
 const send = vi.fn()
@@ -152,6 +152,39 @@ it('drops task data and draft on a foreground refresh with revoked permissions',
   expect(desk.rows.value).toEqual([])
   expect(desk.reason.value).toBe('')
   expect(switchTab).toHaveBeenCalledTimes(1)
+})
+
+it('masks phone and ID numbers in an earlier report without hiding the room number', () => {
+  expect(maskedReason('501 房 ' + '1'.repeat(11) + ' ' + '2'.repeat(17) + 'X')).toBe('501 房 *** ***')
+})
+
+it('evicts the workbench when permission is denied during a write', async () => {
+  const desk = await start()
+  answer(result([task]))
+  await desk.show()
+  answer(null, 403)
+  await desk.act(task.id, 'accept')
+  expect(desk.session.canClean).toBe(false)
+  expect(desk.rows.value).toEqual([])
+  expect(switchTab).toHaveBeenCalledTimes(1)
+  expect(send).toHaveBeenCalledTimes(2)
+})
+
+it('does not let a late write update a hidden page or trigger another request', async () => {
+  const desk = await start()
+  answer(result([task]))
+  await desk.show()
+  let complete!: () => void
+  send.mockImplementationOnce(({ success }) => {
+    complete = () => success({ statusCode: 200, data: { code: 200 } })
+  })
+  const pending = desk.act(task.id, 'accept')
+  desk.hide()
+  complete()
+  await pending
+  expect(desk.notice.value).toBe('')
+  expect(desk.rows.value).toEqual([])
+  expect(send).toHaveBeenCalledTimes(2)
 })
 
 it('clears denied tasks, drops only cleaner access and returns to the guest tab', async () => {
