@@ -30,3 +30,21 @@ python3 check-server.py
 后端容器使用 Java 17，按部署用户的 UID 和 GID 运行。上传文件持久化到 `deploy/uploads/`。容器内监听 8080，仅映射到虚拟机回环地址 18080。Windows 访问时可用 SSH 将本地空闲端口转发到虚拟机的 `127.0.0.1:18080`。
 
 默认检查酒店和房型查询，适用于已初始化的演示库。另执行 `python3 check-server.py --session` 会创建或复用一个虚构住客，测试登录、刷新和退出，保留住客账号，不产生订单。更换 JAR 后在启动命令中添加 `--force-recreate`，仅重建 server。保留上版 JAR 便于在库结构兼容时回退。
+
+## 官网和管理后台
+
+在构建机的干净源码根目录执行 `npm ci` 和 `npm run build`，构建时使用默认接口前缀 `/gateway`。将 `hotel-web/dist/` 和 `hotel-admin/dist/` 的内容分别复制到虚拟机的 `deploy/static/web/` 和 `deploy/static/admin/`，两个目录下应各有一个 `index.html`。只上传构建产物，确保 Nginx 能读取文件。后端健康后在虚拟机的 deploy 目录执行以下命令。
+
+```sh
+docker compose config --quiet
+sudo docker compose up -d --no-deps --wait --wait-timeout 120 nginx
+python3 check-web.py
+```
+
+Nginx 只连接 web 网络，将两个站点的 `/gateway/` 转发至后端。检查脚本验证首页、前端路由回退、JS 和 CSS、缺失资源的 404 响应及酒店和房型查询。实际登录和业务操作需另行验收。若更换了整个 static 目录或 nginx.conf 文件，在上述启动命令中添加 `--force-recreate` 重新挂载。需要暂停网站时用 `sudo docker compose stop nginx`。
+
+两个端口仅绑定虚拟机回环地址。在 Windows PowerShell 里将下方的 `user@vm` 替换为实际 SSH 目标，按需用 `-i` 指定密钥。保持窗口打开，在浏览器访问 [官网](http://127.0.0.1:15173/) 和 [管理后台](http://127.0.0.1:15174/)。按 Ctrl+C 关闭隧道。
+
+```powershell
+ssh -NT -o ExitOnForwardFailure=yes -L 127.0.0.1:15173:127.0.0.1:15173 -L 127.0.0.1:15174:127.0.0.1:15174 user@vm
+```

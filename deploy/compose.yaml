@@ -7,6 +7,42 @@ x-logging: &logging
     max-file: "3"
 
 services:
+  nginx:
+    image: nginx:stable-alpine@sha256:83cc137be6094da4a311e2882a048eb15d463ff06250f4c05dd611d27468bdce
+    restart: unless-stopped
+    logging: *logging
+    depends_on:
+      server:
+        condition: service_healthy
+    networks: [web]
+    ports:
+      - "127.0.0.1:15173:8081"
+      - "127.0.0.1:15174:8082"
+    volumes:
+      - type: bind
+        source: ./nginx.conf
+        target: /etc/nginx/conf.d/default.conf
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./static
+        target: /srv/sites
+        read_only: true
+        bind:
+          create_host_path: false
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - |
+          wget -qO- http://127.0.0.1:8081/ | grep -q 'Qicheng Hotel' &&
+          wget -qO- http://127.0.0.1:8082/ | grep -q '运营工作台' &&
+          wget -qO- http://127.0.0.1:8081/gateway/user/hotel | grep -q '"code":200'
+      interval: 15s
+      timeout: 8s
+      retries: 5
+      start_period: 15s
+
   server:
     image: eclipse-temurin:17-jre-jammy@sha256:5a08413e590b6e5a47435cd77447bd965c76317a627dcc9b8239a43db5bde096
     restart: unless-stopped
