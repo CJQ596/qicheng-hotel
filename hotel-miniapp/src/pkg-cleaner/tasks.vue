@@ -1,0 +1,66 @@
+<script setup lang="ts">
+import { onShow, onHide, onUnload, onPullDownRefresh } from '@dcloudio/uni-app'
+import { todayInShanghai } from '../utils/stay'
+import { createDesk } from './desk'
+import { labels, time, type Status } from './tasks'
+
+const { session, status, page, pageSize, total, rows, expanded, error, loading, load, show, hide, leave } = createDesk()
+const filters: Status[] = [2, 3, 5]
+onShow(show)
+onHide(hide)
+onUnload(hide)
+onPullDownRefresh(async () => { await load(); uni.stopPullDownRefresh() })
+</script>
+
+<template>
+  <view v-if="session.canClean && !session.checking" class="desk">
+    <view class="summary">
+      <view class="bar"><text>{{ todayInShanghai() }}　我的任务</text><button class="refresh" @tap="load()">刷新 ↻</button></view>
+      <view class="bar"><text class="heading">{{ labels[status] }}　{{ loading || error ? '—' : total }} 间</text></view>
+    </view>
+    <view class="tabs">
+      <button v-for="key in filters" :key="key" class="filter" :class="{ selected: status === key }" @tap="load(key, 1)">{{ labels[key] }}</button>
+    </view>
+    <view v-if="loading" class="empty">正在获取本人任务…</view>
+    <view v-else-if="error" class="empty">{{ error }}<button @tap="load()">重试</button></view>
+    <view v-else-if="!rows.length" class="empty">暂无{{ labels[status] }}任务</view>
+    <view v-for="task in rows" :key="task.id" class="task">
+      <view class="bar details" @tap="expanded = expanded === task.id ? 0 : task.id">
+        <view><text class="heading">{{ task.roomNum }}</text> 房　·　{{ task.floor }} 层</view>
+        <text>{{ expanded === task.id ? '收起' : '详情' }} {{ expanded === task.id ? '−' : '＋' }}</text>
+      </view>
+      <view class="stamp">派工　{{ time(task.assignTime) }}</view>
+      <view v-if="expanded === task.id" class="stamp">
+        任务 #{{ task.id }}<text v-if="task.startTime">　开始 {{ time(task.startTime) }}</text>
+      </view>
+      <view v-if="task.errorDesc" class="reason">异常记录　{{ task.errorDesc }}</view>
+    </view>
+    <view v-if="total > pageSize" class="bar pager">
+      <button :disabled="page <= 1" @tap="load(status, page - 1)">上一页</button>{{ page }}
+      <button :disabled="page * pageSize >= total" @tap="load(status, page + 1)">下一页</button>
+    </view>
+    <button class="return" @tap="leave">返回住客端</button>
+  </view>
+  <view v-else class="empty">正在核验账号权限…</view>
+</template>
+
+<style>
+.desk { padding: 26rpx 28rpx calc(54rpx + env(safe-area-inset-bottom)); }
+button { border-radius: 18rpx; color: #174c3e; background: #e6efe9; font-size: 29rpx; line-height: 88rpx; }
+button::after { border: 0; }
+.summary, .task { padding: 28rpx 34rpx; border-radius: 26rpx; background: white; }
+.summary { background: #14483e; color: #f7e3bc; padding-top: 12rpx; font-size: 26rpx; }
+.bar, .tabs { display: flex; align-items: center; justify-content: space-between; gap: 18rpx; }
+.heading { font-size: 46rpx; font-weight: 650; }
+.summary .heading { color: white; }
+.summary button { padding: 0 4rpx; color: inherit; margin: 0; background: transparent; font-size: 27rpx; }
+.tabs { background: #e6ece6; border-radius: 22rpx; padding: 8rpx; margin: 26rpx 0; gap: 0; }
+.tabs button { flex: 1; line-height: 80rpx; background: transparent; }
+.tabs .selected { background: white; font-weight: 650; box-shadow: 0 4rpx 10rpx #173e3610; }
+.task { margin-bottom: 22rpx; }
+.details { min-height: 86rpx; }
+.stamp, .empty { color: #526d63; font-size: 27rpx; line-height: 1.9; }
+.empty { text-align: center; padding: 72rpx 24rpx; }
+.reason { color: #874819; background: #fff3df; line-height: 1.6; padding: 20rpx; border-radius: 16rpx; margin-top: 20rpx; overflow-wrap: anywhere; }
+.return { background: transparent; margin-top: 30rpx; }
+</style>

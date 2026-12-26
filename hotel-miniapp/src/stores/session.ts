@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia'
-import { ref, shallowRef } from 'vue'
+import { computed, ref, shallowRef } from 'vue'
 import * as auth from '../api/auth'
 import { base } from '../api/request'
 
@@ -16,6 +16,7 @@ function codeOf(error: unknown) {
 
 export const useSession = defineStore('session', () => {
   const user = shallowRef<auth.Profile>()
+  const canClean = computed(() => !!user.value?.permissions.includes('clean:task:my'))
   const checking = ref(false)
   const notice = ref('')
   const canRetry = ref(false)
@@ -129,6 +130,12 @@ export const useSession = defineStore('session', () => {
     return send(active, operation)
   }
 
+  function denyCleaner() {
+    if (!user.value) return
+    notice.value = '保洁权限已失效，已返回住客端'
+    user.value = { ...user.value, permissions: user.value.permissions.filter(p => p !== 'clean:task:my') }
+  }
+
   async function rename(value: string) {
     const owner = active
     const username = await authorized(token => auth.updateName(token, value))
@@ -148,5 +155,5 @@ export const useSession = defineStore('session', () => {
     }
   }
 
-  return { user, checking, canRetry, notice, login, cancelLogin, restore, authorized, rename, logout }
+  return { user, canClean, denyCleaner, checking, canRetry, notice, login, cancelLogin, restore, authorized, rename, logout }
 })

@@ -29,6 +29,11 @@
       { "path": "favorites", "style": { "navigationBarTitleText": "我的收藏" } },
       { "path": "review", "style": { "navigationBarTitleText": "入住评价" } }
     ]
+  }, {
+    "root": "pkg-cleaner",
+    "pages": [
+      { "path": "tasks", "style": { "navigationBarTitleText": "保洁工作台", "enablePullDownRefresh": true } }
+    ]
   }],
   "globalStyle": {
     "navigationBarBackgroundColor": "#123d36",

@@ -12,6 +12,11 @@ const exiting = ref(false)
 const name = computed(() => session.user?.username?.replace(/1\d{10}/g, '住客') || '栖程住客')
 const phone = computed(() => session.user?.phone.replace(/^(\d{3})\d+(\d{4})$/, '$1 **** $2'))
 
+function work() {
+  if (!session.canClean || session.checking) return
+  uni.navigateTo({ url: '/pkg-cleaner/tasks', fail: () => uni.showToast({ title: '工作台打开失败，请重试', icon: 'none' }) })
+}
+
 function completed() {
   const orders = useOrders()
   orders.reset()
@@ -56,6 +61,7 @@ async function exit(switching: boolean) {
           <text>账号权限</text>
           <text>{{ session.user.permissions.length ? '已授权 ' + session.user.permissions.length + ' 项' : '普通住客' }}</text>
         </view>
+        <button v-if="session.canClean" class="work primary" @tap="work">进入保洁工作台　›</button>
         <view class="benefit" @tap="open('points')">
           <text>{{ member?.levelName || '会员与积分' }}</text>
           <text>{{ member ? member.points + ' 积分' : '积分明细' }} ›</text>
