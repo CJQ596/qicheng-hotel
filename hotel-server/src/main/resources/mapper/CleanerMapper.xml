@@ -1,0 +1,135 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.hotel.system.mapper.CleanerMapper">
+    <sql id="eligible">
+        c.status=1 AND u.status=1 AND u.is_deleted=0 AND EXISTS (
+          SELECT 1 FROM user_role ur JOIN role r ON r.id=ur.role_id
+          JOIN role_permission rp ON rp.role_id=r.id JOIN permission p ON p.id=rp.perm_id
+          WHERE ur.user_id=u.id AND r.role_name='保洁人员' AND p.perm_key='clean:task:my'
+          AND NOT EXISTS (SELECT 1 FROM role_permission x WHERE x.role_id=r.id AND x.perm_id&lt;&gt;p.id))
+    </sql>
+    <sql id="profile">
+        c.id staffId,u.id userId,c.cleaner_no cleanerNo,c.name,c.status,
+               CONCAT(LEFT(u.phone,3),'****',RIGHT(u.phone,4)) maskedPhone,
+               (u.status=1 AND u.is_deleted=0) accountAvailable,c.version,
+               c.hire_date hireDate,c.leave_date leaveDate,
+        (<include refid="eligible"/>) eligible
+    </sql>
+    <sql id="filtered">
+        FROM cleaner c JOIN user u ON c.user_id=u.id
+        <where>
+            <if test="status != null">AND c.status=#{status}</if>
+            <if test="name != ''">AND LOCATE(#{name},c.name)>0</if>
+            <if test="phone != ''">AND u.phone=#{phone}</if>
+            <if test="number != ''">AND c.cleaner_no=#{number}</if>
+        </where>
+    </sql>
+    <sql id="events">
+        FROM sys_log WHERE method IN ('cleaner.import','cleaner.hire','cleaner.leave','cleaner.rehire')
+        AND JSON_EXTRACT(IF(JSON_VALID(params),params,'{}'),'$.staffId')=#{id}
+    </sql>
+
+    <select id="options" resultType="map">
+        SELECT u.id,CONCAT(c.name,' · ',c.cleaner_no) label FROM cleaner c JOIN user u ON u.id=c.user_id WHERE <include refid="eligible"/> ORDER BY c.id
+    </select>
+
+    <select id="eligibleCount" resultType="long">
+        SELECT COUNT(*) FROM cleaner c JOIN user u ON u.id=c.user_id WHERE <include refid="eligible"/> AND u.id=#{id}
+    </select>
+
+    <select id="lockUser" resultType="java.lang.Long" flushCache="true" useCache="false">
+        SELECT id FROM user WHERE id=#{id} FOR UPDATE
+    </select>
+
+    <select id="lockProfile" resultType="java.lang.Long" flushCache="true" useCache="false">
+        SELECT id FROM cleaner WHERE user_id=#{id} FOR UPDATE
+    </select>
+
+    <select id="exclusiveRoleIds" resultType="java.lang.Long">
+        SELECT r.id FROM role r JOIN role_permission rp ON rp.role_id=r.id
+        JOIN permission p ON rp.perm_id=p.id WHERE r.role_name=#{role} AND p.perm_key=#{permission}
+        AND (SELECT COUNT(*) FROM role_permission WHERE role_id=r.id)=1
+    </select>
+
+    <select id="management" resultType="java.lang.String">
+        SELECT p.perm_key FROM user u JOIN user_role ur ON u.id=ur.user_id
+        JOIN role_permission rp ON ur.role_id=rp.role_id JOIN permission p ON rp.perm_id=p.id
+        WHERE u.id=#{id} AND u.status=1 AND u.is_deleted=0 AND p.perm_key IN (#{staff},#{dispatch})
+    </select>
+
+    <select id="lookup" resultType="map">
+        SELECT u.id userId,u.username nickname,CONCAT(LEFT(u.phone,3),'****',RIGHT(u.phone,4)) maskedPhone,
+               c.id staffId,c.cleaner_no cleanerNo,
+               CASE WHEN u.status&lt;&gt;1 OR u.is_deleted&lt;&gt;0 THEN 'UNAVAILABLE'
+                    WHEN c.id IS NULL THEN 'AVAILABLE' WHEN c.status=1 THEN 'ACTIVE' ELSE 'LEFT' END AS matchType
+        FROM user u LEFT JOIN cleaner c ON c.user_id=u.id WHERE u.phone=#{phone}
+    </select>
+
+    <select id="countFiltered" resultType="long">
+        SELECT COUNT(*) <include refid="filtered"/>
+    </select>
+
+    <select id="profiles" resultType="map">
+        SELECT <include refid="profile"/> <include refid="filtered"/>
+        ORDER BY c.id DESC LIMIT #{size} OFFSET #{offset}
+    </select>
+
+    <select id="counts" resultType="map">
+        SELECT cleaner_id userId, COUNT(IF(status=4,1,NULL)) completedCount,
+               COUNT(IF(status IN (2,3,5),1,NULL)) unfinishedCount, COUNT(IF(status=5,1,NULL)) exceptionCount,
+               COUNT(IF(status=2,1,NULL)) assignedCount, COUNT(IF(status=3,1,NULL)) progressCount
+        FROM clean_task WHERE cleaner_id IN
+        <foreach collection="users" item="uid" open="(" separator="," close=")">#{uid}</foreach>
+        GROUP BY cleaner_id
+    </select>
+
+    <select id="detail" resultType="map">
+        SELECT <include refid="profile"/>, c.remark,c.create_time createTime,c.update_time updateTime
+        FROM cleaner c JOIN user u ON c.user_id=u.id WHERE c.id=#{id}
+    </select>
+
+    <select id="countEvents" resultType="long">
+        SELECT COUNT(*) <include refid="events"/>
+    </select>
+
+    <select id="history" resultType="map">
+        SELECT operation,create_time createTime <include refid="events"/>
+        ORDER BY create_time DESC,id DESC LIMIT #{size} OFFSET #{offset}
+    </select>
+
+    <insert id="hire">
+        INSERT INTO cleaner(user_id,cleaner_no,name,remark,status,hire_date) VALUES(#{uid},#{number},#{name},#{remark},1,#{date})
+    </insert>
+
+    <select id="staffId" resultType="long">
+        SELECT id FROM cleaner WHERE user_id=#{uid}
+    </select>
+
+    <select id="owners" resultType="java.lang.Long">
+        SELECT user_id FROM cleaner WHERE id=#{id}
+    </select>
+
+    <select id="lockCurrent" resultType="java.lang.Long" flushCache="true" useCache="false">
+        SELECT id FROM cleaner WHERE id=#{id} AND user_id=#{uid} AND status=#{status} AND version=#{version} FOR UPDATE
+    </select>
+
+    <update id="edit">
+        UPDATE cleaner SET name=#{name},remark=#{remark},version=version+1 WHERE id=#{id} AND version=#{version}
+    </update>
+
+    <select id="lockPending" resultType="java.lang.Integer" flushCache="true" useCache="false">
+        SELECT status FROM clean_task WHERE cleaner_id=#{uid} AND status IN (2,3,5) FOR UPDATE
+    </select>
+
+    <select id="activeAccount" resultType="java.lang.Long">
+        SELECT id FROM user WHERE id=#{uid} AND status=1 AND is_deleted=0
+    </select>
+
+    <update id="rehire">
+        UPDATE cleaner SET status=1,hire_date=#{date},leave_date=NULL,version=version+1 WHERE id=#{id} AND version=#{version}
+    </update>
+
+    <update id="leave">
+        UPDATE cleaner SET status=0,leave_date=#{date},version=version+1 WHERE id=#{id} AND version=#{version}
+    </update>
+</mapper>

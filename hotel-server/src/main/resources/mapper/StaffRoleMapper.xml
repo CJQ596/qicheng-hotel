@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.hotel.system.mapper.StaffRoleMapper">
+
+    <select id="lockRole" resultType="java.lang.String" flushCache="true" useCache="false">
+        SELECT role_name FROM role WHERE id=#{id} FOR UPDATE
+    </select>
+
+    <select id="staffGrants" resultType="int">
+        SELECT COUNT(*) FROM role_permission rp JOIN permission p ON p.id=rp.perm_id WHERE rp.role_id=#{id} AND p.perm_key=#{key}
+    </select>
+
+    <select id="lockMemberships" resultType="java.lang.Long" flushCache="true" useCache="false">
+        SELECT role_id FROM user_role WHERE user_id=#{uid} FOR UPDATE
+    </select>
+
+    <select id="lockStaffPermission" resultType="java.lang.Long" flushCache="true" useCache="false">
+        SELECT p.id FROM permission p JOIN role_permission rp ON p.id=rp.perm_id
+        WHERE rp.role_id=#{id} AND p.perm_key='clean:staff:manage' FOR SHARE
+    </select>
+
+    <insert id="grant">
+        INSERT INTO user_role(user_id,role_id) VALUES(#{uid},#{role})
+    </insert>
+
+    <delete id="revoke">
+        DELETE FROM user_role WHERE user_id=#{uid} AND role_id=#{role}
+    </delete>
+</mapper>

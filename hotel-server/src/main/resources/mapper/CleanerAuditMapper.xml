@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.hotel.system.mapper.CleanerAuditMapper">
+
+    <insert id="staff">
+        INSERT INTO sys_log(user_id,username,operation,method,params,create_time)
+        SELECT id,username,#{title},#{method},JSON_OBJECT('staffId',#{id},'targetUserId',#{target},'version',#{version}),#{now}
+        FROM user WHERE id=#{actor}
+    </insert>
+
+    <insert id="dispatch">
+        INSERT INTO sys_log(user_id,username,operation,method,params,create_time)
+        SELECT id,username,#{title},#{method},JSON_OBJECT('taskId',#{task},'fromUserId',#{from},'toUserId',#{to},'fromStatus',#{status},
+            'toStatus',2,'version',#{version},'previousStart',#{previous}),#{now}
+        FROM user WHERE id=#{actor}
+    </insert>
+</mapper>

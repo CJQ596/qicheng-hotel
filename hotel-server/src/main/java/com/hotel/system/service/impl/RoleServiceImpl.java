@@ -29,7 +29,7 @@ import java.util.*;
 import com.hotel.system.service.CleanerDirectory;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
-import org.springframework.jdbc.core.JdbcTemplate;
+import com.hotel.system.mapper.StaffRoleMapper;
 import java.util.stream.Collectors;
 
 @Service
@@ -41,14 +41,14 @@ public class RoleServiceImpl extends ServiceImpl<RoleMapper, Role> implements Ro
     private final UserRoleMapper userRoleMapper;
     private final RedisUtil redisUtil;
     private final CleanerDirectory directory;
-    private final JdbcTemplate db;
+    private final StaffRoleMapper staffRoles;
 
     private boolean managed(String name) {
         return CleanerDirectory.ROLE.equals(name) || CleanerDirectory.ADMIN.equals(name);
     }
 
     private void editable(Long id) {
-        var names = db.queryForList("SELECT role_name FROM role WHERE id=? FOR UPDATE",String.class,id);
+        var names = staffRoles.lockRole(id);
         if (names.isEmpty()) throw new BusinessException(404,"角色不存在");
         if (managed(names.get(0))) throw new BusinessException(409,"受管角色不可更改");
     }
@@ -129,8 +129,7 @@ public class RoleServiceImpl extends ServiceImpl<RoleMapper, Role> implements Ro
     @Transactional
     public void deleteRole(Long id) {
         editable(id);
-        if (db.queryForObject("SELECT COUNT(*) FROM role_permission rp JOIN permission p ON p.id=rp.perm_id "+
-                "WHERE rp.role_id=? AND p.perm_key=?",Integer.class,id,CleanerDirectory.STAFF)>0)
+        if (staffRoles.staffGrants(id, CleanerDirectory.STAFF)>0)
             directory.require(CleanerDirectory.STAFF);
         removeById(id);
         // 清理关联数据

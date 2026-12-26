@@ -4,7 +4,7 @@ import com.hotel.system.common.BusinessException;
 import com.hotel.system.util.UserContext;
 import com.hotel.system.booking.StayDates;
 import lombok.RequiredArgsConstructor;
-import org.springframework.jdbc.core.JdbcTemplate;
+import com.hotel.system.mapper.CleanerAuditMapper;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -14,30 +14,21 @@ import java.time.LocalDateTime;
 @RequiredArgsConstructor
 @Transactional(propagation = Propagation.MANDATORY)
 public class CleanerAuditService {
-    private final JdbcTemplate db;
+    private final CleanerAuditMapper audit;
 
     public void staff(String action, String title, long id, long target, long version) {
-        write(action, title, "JSON_OBJECT('staffId',?,'targetUserId',?,'version',?)", id, target, version);
+        check(audit.staff(title, "cleaner." + action, id, target, version,
+                LocalDateTime.now(StayDates.ZONE), UserContext.getUserId()));
     }
 
     public void dispatch(String action, String title, long task, Long from, Long to, int status,
                          long version, LocalDateTime started) {
-        write(action, title, """
-            JSON_OBJECT('taskId',?,'fromUserId',?,'toUserId',?,'fromStatus',?,'toStatus',2,
-                        'version',?,'previousStart',?)
-            """, task, from, to, status, version,
-                started == null ? null : started.atZone(StayDates.ZONE).toEpochSecond());
+        Long previous = started == null ? null : started.atZone(StayDates.ZONE).toEpochSecond();
+        check(audit.dispatch(title, "cleaner." + action, task, from, to, status, version, previous,
+                LocalDateTime.now(StayDates.ZONE), UserContext.getUserId()));
     }
 
-    private void write(String action, String title, String json, Object... values) {
-        var args = new java.util.ArrayList<Object>();
-        args.add(title);
-        args.add("cleaner." + action);
-        java.util.Collections.addAll(args, values);
-        args.add(LocalDateTime.now(StayDates.ZONE));
-        args.add(UserContext.getUserId());
-        int rows = db.update("INSERT INTO sys_log(user_id,username,operation,method,params,create_time) " +
-                "SELECT id,username,?,?," + json + ",? FROM user WHERE id=?", args.toArray());
+    private void check(int rows) {
         if (rows != 1) throw new BusinessException(409, "操作记录写入失败");
     }
 }
