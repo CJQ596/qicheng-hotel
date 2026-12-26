@@ -1,7 +1,6 @@
 package com.hotel.system.controller;
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
-import com.hotel.system.annotation.LogRecord;
 import com.hotel.system.annotation.RequiresPerm;
 import com.hotel.system.common.R;
 import com.hotel.system.dto.CommentPageQueryDTO;

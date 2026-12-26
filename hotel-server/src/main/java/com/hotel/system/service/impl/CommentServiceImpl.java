@@ -34,12 +34,13 @@ import com.hotel.system.vo.ReplyVO;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.redis.core.RedisTemplate;
+import org.springframework.data.redis.core.RedisCallback;
+import java.util.stream.IntStream;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
-import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
@@ -417,11 +418,20 @@ public class CommentServiceImpl extends ServiceImpl<CommentMapper, Comment>
         Map<Long, List<CommentReply>> replyMap = allReplies.stream()
                 .collect(Collectors.groupingBy(CommentReply::getCommentId));
 
-        List<String> likeKeys = commentIds.stream()
-                .map(id -> LIKES_KEY_PREFIX + id)
-                .collect(Collectors.toList());
+        // 每条评论依次返回点赞数和本人点赞状态，保持与分页结果相同的顺序。
+        var serializer = stringRedisTemplate.getStringSerializer();
+        byte[] viewer = serializer.serialize(String.valueOf(currentUserId));
+        List<Object> likes = stringRedisTemplate.executePipelined((RedisCallback<Object>) connection -> {
+            for (Comment comment : comments) {
+                byte[] key = serializer.serialize(LIKES_KEY_PREFIX + comment.getId());
+                connection.setCommands().sCard(key);
+                connection.setCommands().sIsMember(key, viewer);
+            }
+            return null;
+        });
 
-        return comments.stream().map(c -> {
+        return IntStream.range(0, comments.size()).mapToObj(i -> {
+            Comment c = comments.get(i);
             CommentVO vo = new CommentVO();
             vo.setId(c.getId());
             vo.setOrderNo(c.getOrderNo());
@@ -437,12 +447,8 @@ public class CommentServiceImpl extends ServiceImpl<CommentMapper, Comment>
             vo.setIsTop(c.getIsTop());
             vo.setCreateTime(c.getCreateTime());
 
-            String likeKey = LIKES_KEY_PREFIX + c.getId();
-            Long likeCount = stringRedisTemplate.opsForSet().size(likeKey);
-            vo.setLikeCount(likeCount != null ? likeCount : 0);
-
-            Boolean isLiked = stringRedisTemplate.opsForSet().isMember(likeKey, currentUserId.toString());
-            vo.setIsLiked(Boolean.TRUE.equals(isLiked));
+            vo.setLikeCount((Long) likes.get(2 * i));
+            vo.setIsLiked(currentUserId != null && Boolean.TRUE.equals(likes.get(2 * i + 1)));
 
             List<CommentReply> replies = replyMap.getOrDefault(c.getId(), Collections.emptyList());
             vo.setReplies(replies.stream().map(r -> {

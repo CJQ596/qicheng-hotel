@@ -8,11 +8,9 @@ import com.hotel.system.dto.ReplyCreateDTO;
 import com.hotel.system.dto.ReportCreateDTO;
 import com.hotel.system.dto.ReportHandleDTO;
 import com.hotel.system.entity.Comment;
-import com.hotel.system.entity.CommentReport;
 import com.hotel.system.vo.CommentReportVO;
 import com.hotel.system.vo.CommentVO;
 
-import java.util.List;
 
 public interface CommentService extends IService<Comment> {
 

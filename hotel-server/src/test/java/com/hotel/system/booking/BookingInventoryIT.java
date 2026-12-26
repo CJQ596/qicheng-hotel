@@ -614,6 +614,41 @@ class BookingInventoryIT {
         return id;
     }
 
+    @Autowired private jakarta.validation.Validator validator;
+
+    @Test
+    void missingBookingFieldsAreRejected() {
+        assertThat(validator.validate(new com.hotel.system.dto.OrderCreateDTO()))
+                .extracting(v -> v.getPropertyPath().toString())
+                .contains("roomTypeId", "checkIn", "checkOut");
+    }
+
+    @Autowired private com.hotel.system.service.CommentService comments;
+
+    @Test
+    void pageLikesFollowCommentOrderAndHideOrderNumbers() {
+        UserContext.setUserId(userId);
+        try {
+            for (int score : List.of(3, 5)) {
+                Long order = book(LocalDate.now(StayDates.ZONE), 1);
+                jdbc.update("INSERT INTO comment(order_no,user_id,room_type_id,content,score) " +
+                        "SELECT order_no,user_id,room_type_id,'review',? FROM room_order WHERE id=?", score, order);
+            }
+            Long id = jdbc.queryForObject("SELECT id FROM comment WHERE room_type_id=? AND score=3", Long.class, roomTypeId);
+            assertThat(comments.toggleLike(id)).isTrue();
+            var rows = comments.pageComments(roomTypeId, 1, 10, "score").getRecords();
+            assertThat(rows).hasSize(2);
+            assertThat(rows.get(0).getLikeCount()).isZero();
+            assertThat(rows.get(0).getIsLiked()).isFalse();
+            assertThat(rows.get(1).getLikeCount()).isOne();
+            assertThat(rows.get(1).getIsLiked()).isTrue();
+            assertThat(rows.get(1).getOrderNo()).isNull();
+            assertThat(comments.toggleLike(id)).isFalse();
+        } finally {
+            UserContext.clear();
+        }
+    }
+
     @Test
     void operationsQueriesKeepTheirResponseFields() {
         assertThat(operations.overview()).containsKeys("arrivals", "staying", "departures", "revenue", "trend");
