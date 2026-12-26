@@ -78,7 +78,10 @@ public class CleanTaskServiceImpl extends ServiceImpl<CleanTaskMapper, CleanTask
         var roomIds = db.queryForList("SELECT room_id FROM clean_task WHERE id=?",Long.class,id);
         if (roomIds.isEmpty()) throw new BusinessException(404,"任务不存在");
         Room room = rooms.lambdaQuery().eq(Room::getId,roomIds.get(0)).last("FOR UPDATE").one();
-        CleanTask task = lambdaQuery().eq(CleanTask::getId,id).last("FOR UPDATE").one();
+        // 任务更新走 JDBC。同一事务内再次锁定时也用 JDBC，避免复用 MyBatis 一级缓存的旧归属。
+        var rows = db.query("SELECT * FROM clean_task WHERE id=? FOR UPDATE",
+                new org.springframework.jdbc.core.BeanPropertyRowMapper<>(CleanTask.class),id);
+        CleanTask task = rows.isEmpty() ? null : rows.get(0);
         if (task == null || (own && !Objects.equals(task.getCleanerId(),owner)))
             throw new BusinessException(404,"任务不存在或不属于你");
         if (!Objects.equals(task.getCleanerId(),owner) || !task.getVersion().equals(version)

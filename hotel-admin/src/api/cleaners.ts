@@ -11,7 +11,7 @@ export type Match = {
 export type Filter = { name:string, phone:string, cleanerNo:string, status?:number, pageNum:number, pageSize:number }
 export type Staff = {
   staffId:number, userId:number, cleanerNo:string, name:string, maskedPhone:string
-  status:number, eligible:boolean, accountAvailable:boolean, version:number
+  status:number, eligible:0|1, accountAvailable:0|1, version:number
   hireDate?:string, leaveDate?:string, remark?:string
   completedCount:number, unfinishedCount:number, exceptionCount:number, assignedCount:number, progressCount:number
   history:PageResult<{operation:string,createTime:string}>

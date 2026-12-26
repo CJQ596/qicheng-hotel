@@ -643,6 +643,84 @@ class BookingInventoryIT {
         } finally { UserContext.clear(); }
     }
 
+    @Autowired private com.hotel.system.util.RedisUtil redis;
+
+    @Test
+    void staleRoleCacheNeverGrantsStaffDispatchOrWork() {
+        long worker = account("13900007811","前台操作员");
+        long role = jdbc.queryForObject("SELECT role_id FROM user_role WHERE user_id=?",Long.class,worker);
+        String key = "role:perm:single:" + role;
+        var stale = new java.util.HashSet<>(java.util.List.of("order:manage",CleanerDirectory.MY,
+                CleanerDirectory.STAFF,CleanerDirectory.DISPATCH));
+        redis.setWithExpire(key,stale,60);
+        try {
+            assertThat(roles.getRolePermKeys(role)).contains(CleanerDirectory.MY);
+            assertThat(roles.getUserPermKeys(worker)).containsExactly("order:manage");
+            UserContext.setUserId(worker);
+            assertThatThrownBy(directory::requireWorker).isInstanceOf(BusinessException.class);
+            assertThatThrownBy(() -> directory.require(CleanerDirectory.STAFF)).isInstanceOf(BusinessException.class);
+        } finally {
+            UserContext.clear();
+            redis.delete(key);
+        }
+    }
+
+    @Test
+    void staffTaskAndAuditRollBackAsOne() {
+        long admin = account("13900007812","超级管理员");
+        long worker = account("13900007813",null);
+        UserContext.setUserId(admin);
+        try {
+            long task = makeTask();
+            var tx = new org.springframework.transaction.support.TransactionTemplate(transactions);
+            tx.setIsolationLevel(org.springframework.transaction.TransactionDefinition.ISOLATION_READ_COMMITTED);
+            assertThatThrownBy(() -> tx.executeWithoutResult(status -> {
+                staff.hire(new Hire(worker,"13900007813","回滚检查",null));
+                assign(task,worker);
+                UserContext.setUserId(worker);
+                cleaning.acceptTask(task,1L);
+                cleaning.finishTask(task,2L);
+                assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM sys_log WHERE user_id=? AND method LIKE 'cleaner.%'",
+                        Long.class,admin)).isEqualTo(2);
+                throw new IllegalStateException("模拟提交失败");
+            })).isInstanceOf(IllegalStateException.class).hasMessage("模拟提交失败");
+            assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM cleaner WHERE user_id=?",Long.class,worker)).isZero();
+            assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM user_role WHERE user_id=?",Long.class,worker)).isZero();
+            assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM sys_log WHERE user_id=?",Long.class,admin)).isZero();
+            var original = cleaning.getById(task);
+            assertThat(original.getCleanerId()).isNull();
+            assertThat(original.getStatus()).isOne();
+            assertThat(original.getVersion()).isZero();
+            assertThat(jdbc.queryForObject("SELECT status FROM room WHERE id=?",Integer.class,original.getRoomId())).isEqualTo(3);
+        } finally { UserContext.clear(); }
+    }
+
+    @Test
+    void dualRoleNeedsBothAnActiveAccountAndAnActiveStaffRecord() {
+        long admin = account("13900007814","超级管理员");
+        long worker = account("13900007815","超级管理员");
+        UserContext.setUserId(admin);
+        try {
+            assertThat(directory.eligible(worker)).isFalse();
+            long id = ((Number)staff.hire(new Hire(worker,"13900007815","兼岗",null)).get("staffId")).longValue();
+            assertThat(directory.eligible(worker)).isTrue();
+            for (String field : List.of("status","is_deleted")) {
+                jdbc.update("UPDATE user SET " + field + "=1-" + field + " WHERE id=?",worker);
+                assertThat(directory.eligible(worker)).isFalse();
+                assertThat(staff.lookup("13900007815")).containsOnlyKeys("match").containsEntry("match","UNAVAILABLE");
+                jdbc.update("UPDATE user SET " + field + "=1-" + field + " WHERE id=?",worker);
+            }
+            jdbc.update("DELETE FROM user_role WHERE user_id=? AND role_id=?",worker,directory.roleId());
+            assertThat(directory.eligible(worker)).isFalse();
+            jdbc.update("INSERT INTO user_role(user_id,role_id) VALUES(?,?)",worker,directory.roleId());
+            staff.change(id,0L,false);
+            assertThat(roles.getUserPermKeys(worker)).contains(CleanerDirectory.STAFF,CleanerDirectory.DISPATCH)
+                    .doesNotContain(CleanerDirectory.MY);
+            long orphan = account("13900007816","保洁人员");
+            assertThat(directory.eligible(orphan)).isFalse();
+        } finally { UserContext.clear(); }
+    }
+
     private long makeTask() {
         var dto = new com.hotel.system.dto.CleanTaskCreateDTO();
         dto.setRoomId(jdbc.queryForObject("SELECT MIN(id) FROM room WHERE room_type_id=? AND status=1",Long.class,roomTypeId));

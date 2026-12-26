@@ -44,6 +44,7 @@
 | [M3 会员与评价](docs/miniapp-m3/README.md) | 昵称、积分与成长值、兑换与券包、积分抵扣、收藏、退房后本人评价 |
 | [M4 保洁工作台](docs/miniapp-m4/README.md) | 本人任务、开始与完成、异常重派、撤权、历史记录和房态恢复 |
 | [M5 跨角色联调](docs/miniapp-m5/README.md) | 两晚模拟支付 596 元、501 入住退房、保洁重派与房态恢复、积分与本人评价、断网重试和支付超时回查 |
+| [M5.1 保洁人员管理](docs/miniapp-m5-1/README.md) | 入职、离职、复职、任务交接、旧会话撤权与迁移回退 |
 | [电脑端支付宝沙箱](docs/alipay-sandbox.md) | 沙箱买家账号付款 298 元，后端验签入账，全额退款查询成功，两端订单、库存与积分核对通过 |
 
 ### 支付方式
@@ -65,7 +66,7 @@
 
 ### 1. 准备数据库
 
-**已有 `hotel_db_v2`** 时跳过建表。若已包含 `room_type_inventory` 和 `order_room_hold`，可以先做只读检查。
+**已有 `hotel_db_v2`** 时跳过建表。M5 单店库升级前先在副本演练[保洁人员增量迁移与回退](docs/miniapp-m5-1/README.md#增量迁移与回退)。新服务需要 `cleaner` 表和 `clean_task.version`，须与新版 PC、微信和 H5 同步切换。若已包含 `room_type_inventory` 和 `order_room_hold`，可以先做只读检查。
 
 ```powershell
 mysql -h localhost -u root -p hotel_db_v2 -e "source docs/check-inventory.sql"
@@ -83,7 +84,7 @@ mysql -h localhost -u root -p -e "CREATE DATABASE hotel_db_v2 CHARACTER SET utf8
 mysql --default-character-set=utf8mb4 -h localhost -u root -p hotel_db_v2 -e "source docs/hotel_db.sql"
 ```
 
-[初始化脚本](docs/hotel_db.sql)创建 25 张表和 35 个外键，写入 3 个房型、5 间客房和基础角色。请勿在已有业务数据的库上重复执行。
+[初始化脚本](docs/hotel_db.sql)创建 26 张表和 36 个外键，写入 3 个房型、5 间客房和基础角色。请勿在已有业务数据的库上重复执行。
 
 </details>
 
@@ -141,7 +142,7 @@ WHERE u.phone = '替换为已注册的管理员手机号' AND u.is_deleted = 0
   AND NOT EXISTS (SELECT 1 FROM user_role ur WHERE ur.user_id = u.id AND ur.role_id = r.id);
 ```
 
-1. 管理员在「账号管理」给员工分配「保洁人员」角色。角色变更后重新登录，确认「我的」出现保洁工作台入口。
+1. 管理员在「保洁管理 → 保洁人员」按完整手机号查找本人已注册账号，核对工作姓名后确认入职。微信「我的」刷新工作权限后可进入工作台。离职前要完成或交接所有未完成任务，复职沿用原档案。
 2. 住客在微信选择日期，下单并模拟支付。记下订单号，便于前台查找。若要测试退款，另建订单并在入住前申请，已花掉赠分且余额不足时需要人工处理。
 3. 前台在 PC「前台订单」找到同一笔订单，用虚构资料办理入住并记录房号。
 4. 办理退房后，前台在「保洁调度」找到该房间的新任务并派工。住客可对已完成的本人订单发布评价。

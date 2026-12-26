@@ -154,6 +154,11 @@ it('drops task data and draft on a foreground refresh with revoked permissions',
   expect(desk.rows.value).toEqual([])
   expect(desk.reason.value).toBe('')
   expect(switchTab).toHaveBeenCalledTimes(1)
+  expect(desk.session.notice).toContain('没有保洁权限')
+  answer({ userId: 3, permissions: ['clean:task:my'] })
+  await desk.session.refreshPermissions()
+  expect(desk.session.canClean).toBe(true)
+  expect(desk.session.notice).toBe('')
 })
 
 it('masks phone and ID numbers in an earlier report without hiding the room number', () => {

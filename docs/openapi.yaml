@@ -604,6 +604,12 @@ paths:
             '*/*':
               schema:
                 $ref: '#/components/schemas/RVoid'
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Action'
+        required: true
   /cleaner/task/error:
     post:
       tags:
@@ -643,6 +649,12 @@ paths:
             '*/*':
               schema:
                 $ref: '#/components/schemas/RVoid'
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Action'
+        required: true
   /admin/clean/task/reassign:
     post:
       tags:
@@ -662,6 +674,7 @@ paths:
             '*/*':
               schema:
                 $ref: '#/components/schemas/RVoid'
+      description: 必传 fromUserId。离职交接时 handover=true，接收人须不同。
   /admin/clean/task/create:
     post:
       tags:
@@ -829,6 +842,12 @@ paths:
         schema:
           type: integer
           format: int64
+      - name: unfinished
+        in: query
+        required: false
+        schema:
+          type: boolean
+          default: false
       responses:
         '200':
           description: OK
@@ -836,6 +855,321 @@ paths:
             '*/*':
               schema:
                 $ref: '#/components/schemas/RPageCleanTaskVO'
+  /admin/clean/staff/{id}:
+    get:
+      tags:
+      - 保洁人员管理
+      operationId: cleanerDetail
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        '200':
+          description: 按业务码判断成功或失败
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code:
+                    type: integer
+                  message:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/CleanerStaff'
+      summary: 保洁档案和任务统计
+      description: 需 clean:staff:manage，路径 id 为档案 ID。
+    put:
+      tags:
+      - 保洁人员管理
+      operationId: cleanerEdit
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Edit'
+        required: true
+      responses:
+        '200':
+          description: 按业务码判断成功或失败
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code:
+                    type: integer
+                  message:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/CleanerStaff'
+      summary: 修改工作姓名和备注
+      description: 需 clean:staff:manage，路径 id 为档案 ID。
+  /admin/clean/task/transfer:
+    post:
+      tags:
+      - 保洁调度
+      operationId: cleanerTransfer
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CleanTaskTransferDTO'
+        required: true
+      responses:
+        '200':
+          description: 按业务码判断成功或失败
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RVoid'
+      summary: 交接待开始或进行中任务
+      description: 需 clean:task:manage，进行中必须提交 stopConfirmed=true。
+  /admin/clean/staff/{id}/rehire:
+    post:
+      tags:
+      - 保洁人员管理
+      operationId: cleanerRehire
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Change'
+        required: true
+      responses:
+        '200':
+          description: 按业务码判断成功或失败
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code:
+                    type: integer
+                  message:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/CleanerStaff'
+      summary: 原档案复职
+      description: 需 clean:staff:manage，路径 id 为档案 ID。
+  /admin/clean/staff/{id}/leave:
+    post:
+      tags:
+      - 保洁人员管理
+      operationId: cleanerLeave
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Change'
+        required: true
+      responses:
+        '200':
+          description: 按业务码判断成功或失败
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code:
+                    type: integer
+                  message:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/CleanerStaff'
+      summary: 阻止带未完成任务离职
+      description: 需 clean:staff:manage，路径 id 为档案 ID。
+  /admin/clean/staff/page:
+    post:
+      tags:
+      - 保洁人员管理
+      operationId: cleanerPage
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Search'
+        required: true
+      responses:
+        '200':
+          description: 按业务码判断成功或失败
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code:
+                    type: integer
+                  message:
+                    type: string
+                  data:
+                    type: object
+                    properties:
+                      current:
+                        type: integer
+                        format: int64
+                      size:
+                        type: integer
+                        format: int64
+                      total:
+                        type: integer
+                        format: int64
+                      records:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/CleanerStaff'
+      summary: 保洁档案分页
+      description: 需 clean:staff:manage，路径 id 为档案 ID。
+  /admin/clean/staff/lookup:
+    post:
+      tags:
+      - 保洁人员管理
+      operationId: cleanerLookup
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Lookup'
+        required: true
+      responses:
+        '200':
+          description: 按业务码判断成功或失败
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code:
+                    type: integer
+                  message:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/StaffMatch'
+      summary: 按完整手机号查找账号
+      description: 需 clean:staff:manage，路径 id 为档案 ID。
+  /admin/clean/staff/hire:
+    post:
+      tags:
+      - 保洁人员管理
+      operationId: cleanerHire
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Hire'
+        required: true
+      responses:
+        '200':
+          description: 按业务码判断成功或失败
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code:
+                    type: integer
+                  message:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/CleanerStaff'
+      summary: 办理入职
+      description: 需 clean:staff:manage，路径 id 为档案 ID。
+  /api/me/permissions:
+    get:
+      tags:
+      - 会话
+      operationId: cleanerCurrent
+      responses:
+        '200':
+          description: 按业务码判断成功或失败
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code:
+                    type: integer
+                  message:
+                    type: string
+                  data:
+                    type: object
+                    properties:
+                      userId:
+                        type: integer
+                        format: int64
+                      permissions:
+                        type: array
+                        items:
+                          type: string
+      summary: 本人当前有效权限
+      description: 登录态，按当前账号、在职档案与实际角色核对保洁权限。
+  /admin/clean/staff/{id}/history:
+    get:
+      tags:
+      - 保洁人员管理
+      operationId: cleanerHistory
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - name: pageNum
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 1
+      - name: pageSize
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 10
+      responses:
+        '200':
+          description: 按业务码判断成功或失败
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code:
+                    type: integer
+                  message:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/StaffHistory'
+      summary: 任职历史分页
+      description: 需 clean:staff:manage，路径 id 为档案 ID。
 components:
   securitySchemes:
     bearerAuth:
@@ -1434,9 +1768,21 @@ components:
         taskId:
           type: integer
           format: int64
+        version:
+          type: integer
+          format: int64
+        fromUserId:
+          type: integer
+          format: int64
+        handover:
+          type: boolean
         cleanerId:
           type: integer
           format: int64
+      required:
+      - taskId
+      - version
+      - cleanerId
     RMemberInfoVO:
       type: object
       properties:
@@ -1524,8 +1870,15 @@ components:
         taskId:
           type: integer
           format: int64
+        version:
+          type: integer
+          format: int64
         errorDesc:
           type: string
+      required:
+      - taskId
+      - version
+      - errorDesc
     CleanTaskCreateDTO:
       type: object
       properties:
@@ -1562,6 +1915,11 @@ components:
         id:
           type: integer
           format: int64
+        version:
+          type: integer
+          format: int64
+        cleanerNo:
+          type: string
         roomId:
           type: integer
           format: int64
@@ -1722,6 +2080,207 @@ components:
           type: string
           format: date-time
       description: 积分记录
+    Lookup:
+      type: object
+      properties:
+        phone:
+          type: string
+      required:
+      - phone
+    Search:
+      type: object
+      properties:
+        name:
+          type: string
+        phone:
+          type: string
+        cleanerNo:
+          type: string
+        status:
+          type: integer
+          format: int32
+        pageNum:
+          type: integer
+          format: int32
+        pageSize:
+          type: integer
+          format: int32
+    Hire:
+      type: object
+      properties:
+        userId:
+          type: integer
+          format: int64
+        phone:
+          type: string
+        name:
+          type: string
+        remark:
+          type: string
+      required:
+      - userId
+      - phone
+      - name
+    Edit:
+      type: object
+      properties:
+        name:
+          type: string
+        remark:
+          type: string
+        version:
+          type: integer
+          format: int64
+      required:
+      - version
+      - name
+    Change:
+      type: object
+      properties:
+        version:
+          type: integer
+          format: int64
+      required:
+      - version
+    Action:
+      type: object
+      properties:
+        version:
+          type: integer
+          format: int64
+      required:
+      - version
+    CleanTaskTransferDTO:
+      type: object
+      properties:
+        taskId:
+          type: integer
+          format: int64
+        fromUserId:
+          type: integer
+          format: int64
+        toUserId:
+          type: integer
+          format: int64
+        expectedStatus:
+          type: integer
+          format: int32
+        version:
+          type: integer
+          format: int64
+        stopConfirmed:
+          type: boolean
+      required:
+      - taskId
+      - version
+      - fromUserId
+      - toUserId
+      - expectedStatus
+    CleanerStaff:
+      type: object
+      properties:
+        staffId:
+          type: integer
+          format: int64
+        userId:
+          type: integer
+          format: int64
+        cleanerNo:
+          type: string
+        name:
+          type: string
+        maskedPhone:
+          type: string
+        status:
+          type: integer
+          enum:
+          - 0
+          - 1
+        version:
+          type: integer
+          format: int64
+        accountAvailable:
+          type: integer
+          enum:
+          - 0
+          - 1
+        eligible:
+          type: integer
+          enum:
+          - 0
+          - 1
+        hireDate:
+          type: string
+          format: date
+          nullable: true
+        leaveDate:
+          type: string
+          format: date
+          nullable: true
+        remark:
+          type: string
+        completedCount:
+          type: integer
+          format: int64
+        unfinishedCount:
+          type: integer
+          format: int64
+        exceptionCount:
+          type: integer
+          format: int64
+        assignedCount:
+          type: integer
+          format: int64
+        progressCount:
+          type: integer
+          format: int64
+        history:
+          $ref: '#/components/schemas/StaffHistory'
+    StaffHistory:
+      type: object
+      properties:
+        current:
+          type: integer
+          format: int64
+        size:
+          type: integer
+          format: int64
+        total:
+          type: integer
+          format: int64
+        records:
+          type: array
+          items:
+            type: object
+            properties:
+              operation:
+                type: string
+              createTime:
+                type: string
+                format: date-time
+    StaffMatch:
+      type: object
+      properties:
+        match:
+          type: string
+          enum:
+          - UNREGISTERED
+          - UNAVAILABLE
+          - ACTIVE
+          - LEFT
+          - AVAILABLE
+        userId:
+          type: integer
+          format: int64
+        nickname:
+          type: string
+        maskedPhone:
+          type: string
+        staffId:
+          type: integer
+          format: int64
+        cleanerNo:
+          type: string
 x-openapi:
   x-setting: null
   x-markdownFiles: []

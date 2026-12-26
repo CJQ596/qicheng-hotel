@@ -153,7 +153,9 @@ export const useSession = defineStore('session', () => {
       if (data.userId !== user.value.id || !Array.isArray(data.permissions)) throw new Error('权限校验失败')
       user.value = { ...user.value, permissions: data.permissions }
       workError.value = false
-      if (canClean.value && notice.value === '保洁权限已失效，已返回住客端') notice.value = ''
+      if (canClean.value && ['当前账号没有保洁权限', '保洁权限已失效，已返回住客端'].includes(notice.value)) {
+        notice.value = ''
+      }
       return canClean.value
     } catch (error) {
       if (id === permissionCheck && user.value) {
