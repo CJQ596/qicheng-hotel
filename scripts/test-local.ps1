@@ -1,5 +1,9 @@
 # Run from PowerShell with DB_PASSWORD set, or enter it at the prompt.
 $ErrorActionPreference = 'Stop'
+$port = [int]$env:HOTEL_TEST_REDIS_PORT
+if ($port -le 0 -or $port -gt 65535 -or $port -eq 6379) {
+    throw 'Set HOTEL_TEST_REDIS_PORT to a dedicated test Redis port before running tests.'
+}
 $original = $env:DB_PASSWORD
 $oldMysql = $env:MYSQL_PWD
 $previousSchema = $env:HOTEL_TEST_SCHEMA

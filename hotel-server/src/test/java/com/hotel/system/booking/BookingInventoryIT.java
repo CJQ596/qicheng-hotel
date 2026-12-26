@@ -98,6 +98,9 @@ class BookingInventoryIT {
             if (!schema.matches("hotel_test_[a-f0-9]{32}")) {
                 throw new IllegalArgumentException("仅允许使用临时测试库");
             }
+            int redisPort = Integer.parseInt(System.getenv().getOrDefault("HOTEL_TEST_REDIS_PORT", "0"));
+            if (redisPort <= 0 || redisPort > 65535 || redisPort == 6379)
+                throw new IllegalArgumentException("请设置独立测试 Redis 端口 HOTEL_TEST_REDIS_PORT");
             String url = "jdbc:mysql://localhost:3306/" + schema
                     + "?allowPublicKeyRetrieval=true&useSSL=false&serverTimezone=Asia/Shanghai";
             String password = System.getenv("DB_PASSWORD");
@@ -107,8 +110,7 @@ class BookingInventoryIT {
             registry.add("spring.datasource.password", () -> password);
             registry.add("spring.data.redis.database", () -> 15);
             registry.add("spring.data.redis.host", () -> "localhost");
-            registry.add("spring.data.redis.port", () -> Integer.parseInt(
-                    System.getenv().getOrDefault("HOTEL_TEST_REDIS_PORT", "6379")));
+            registry.add("spring.data.redis.port", () -> redisPort);
         }
         registry.add("spring.datasource.hikari.maximum-pool-size", () -> "20");
         registry.add("app.jobs.enabled", () -> false);
