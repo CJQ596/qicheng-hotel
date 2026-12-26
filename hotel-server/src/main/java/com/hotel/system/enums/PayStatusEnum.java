@@ -7,7 +7,8 @@ public enum PayStatusEnum {
 
     UNPAID(0, "未支付"),
     PAID(1, "已支付"),
-    REFUNDED(2, "已退款");
+    REFUNDED(2, "已退款"),
+    REFUNDING(3, "退款处理中");
 
     private final Integer code;
     private final String desc;

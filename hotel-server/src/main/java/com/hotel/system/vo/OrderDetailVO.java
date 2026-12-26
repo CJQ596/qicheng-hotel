@@ -21,9 +21,6 @@ public class OrderDetailVO extends OrderVO {
     @Schema(description = "入住时间")
     private LocalDateTime checkInTime;
 
-    @Schema(description = "支付类型")
-    private String payType;
-
     @Schema(description = "支付流水号")
     private String transactionId;
 

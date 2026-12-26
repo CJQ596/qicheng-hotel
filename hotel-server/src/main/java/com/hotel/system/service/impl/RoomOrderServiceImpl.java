@@ -7,7 +7,8 @@ import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.hotel.system.common.BusinessException;
 import com.hotel.system.dto.OrderCreateDTO;
 import com.hotel.system.entity.MemberLevel;
-import com.hotel.system.entity.OrderRoomHold;
+import com.hotel.system.booking.OrderHolds;
+import com.hotel.system.alipay.SandboxGateway;
 import com.hotel.system.entity.Payment;
 import com.hotel.system.entity.Room;
 import com.hotel.system.entity.RoomOrder;
@@ -108,6 +109,19 @@ public class RoomOrderServiceImpl
     private TransactionTemplate transactions;
     @Value("${app.demo.enabled:false}")
     private boolean demoEnabled;
+    @Autowired
+    private OrderHolds orderHolds;
+    @Autowired
+    private java.util.Optional<SandboxGateway> sandbox;
+
+    // 在订单行更新后做当前读，避免并发打开收银台时读到旧的 SIMULATION 快照。
+    private void requireSimulation(RoomOrder order) {
+        Payment payment = paymentService.lambdaQuery().eq(Payment::getOrderNo, order.getOrderNo())
+                .orderByDesc(Payment::getId).last("LIMIT 1 FOR UPDATE").one();
+        if (payment == null || !"SIMULATION".equals(payment.getPayType())) {
+            throw new BusinessException(409, "请在住客网页核实支付宝沙箱交易");
+        }
+    }
 
     // ==================== 创建订单 ====================
 
@@ -189,6 +203,7 @@ public class RoomOrderServiceImpl
             throw new BusinessException(409, "订单不可支付");
         }
 
+        requireSimulation(order);
         paymentService.markPaid(order.getOrderNo(), "SIM-" + order.getOrderNo());
         memberPointsService.initUserMember(order.getUserId());
         BigDecimal paidPrice = order.getPayPrice() != null ? order.getPayPrice() : order.getTotalPrice();
@@ -248,6 +263,7 @@ public class RoomOrderServiceImpl
             throw new BusinessException(409, "订单不可支付");
         }
 
+        requireSimulation(order);
         memberPointsService.deductPoints(order.getUserId(), usePoints, "支付抵扣 " + order.getOrderNo());
         Payment payment = paymentService.getByOrderNo(order.getOrderNo());
         if (payment == null) throw new BusinessException(409, "未找到支付记录");
@@ -341,7 +357,8 @@ public class RoomOrderServiceImpl
             throw new BusinessException(409, "订单状态已变更，请刷新后重试");
         }
 
-        releaseNights(order);
+        requireSimulation(order);
+        orderHolds.releaseNights(order);
     }
 
     @Override
@@ -362,27 +379,9 @@ public class RoomOrderServiceImpl
                 || !PayStatusEnum.PAID.getCode().equals(payment.getStatus())) {
             throw new BusinessException(409, "请联系前台核实支付记录");
         }
-        releaseNights(order);
+        orderHolds.releaseNights(order);
         memberPointsService.reversePayment(userId, payment.getPointsUsed(), payment.getPayAmount().intValue(), order.getOrderNo());
         paymentService.markRefunded(order.getOrderNo());
-    }
-
-    private void releaseNights(RoomOrder order) {
-        List<OrderRoomHold> holds = holdMapper.selectByOrderNo(order.getOrderNo());
-        if (holds.size() != order.getDays()) {
-            throw new BusinessException(409, "间夜占用记录不完整，请联系前台核查");
-        }
-        for (int i = 0; i < holds.size(); i++) {
-            OrderRoomHold hold = holds.get(i);
-            if (!order.getRoomTypeId().equals(hold.getRoomTypeId())
-                    || !order.getCheckIn().plusDays(i).equals(hold.getBizDate())
-                    || inventoryMapper.release(hold.getRoomTypeId(), hold.getBizDate()) != 1) {
-                throw new BusinessException(409, "间夜库存异常，请联系前台核查");
-            }
-        }
-        if (holdMapper.deleteByOrderNo(order.getOrderNo()) != holds.size()) {
-            throw new BusinessException(409, "占用明细发生变化，取消失败");
-        }
     }
 
     // ==================== 查询 ====================
@@ -444,7 +443,7 @@ public class RoomOrderServiceImpl
         Payment payment = paymentService.getByOrderNo(order.getOrderNo());
         if (payment != null) {
             vo.setPayType(payment.getPayType());
-            vo.setTransactionId(payment.getTransactionId());
+            if (payment.getStatus() != 0) vo.setTransactionId(payment.getTransactionId());
             if (payment.getPointsUsed() != null) {
                 vo.setPointsDeduct(BigDecimal.valueOf(payment.getPointsUsed()));
             }
@@ -554,10 +553,15 @@ public class RoomOrderServiceImpl
                 : roomService.listByIds(roomIds).stream()
                         .collect(Collectors.toMap(Room::getId, Room::getRoomNum));
 
+        Map<String, String> channels = paymentService.lambdaQuery()
+                .in(Payment::getOrderNo, page.getRecords().stream().map(RoomOrder::getOrderNo).toList())
+                .orderByDesc(Payment::getId).list().stream()
+                .collect(Collectors.toMap(Payment::getOrderNo, Payment::getPayType, (latest, older) -> latest));
         List<OrderVO> voList = new ArrayList<>();
         for (RoomOrder o : page.getRecords()) {
             OrderVO vo = new OrderVO();
             fillOrderVO(vo, o);
+            vo.setPayType(channels.get(o.getOrderNo()));
             vo.setPhone(phoneMap.getOrDefault(o.getUserId(), ""));
             RoomType type = types.get(o.getRoomTypeId());
             if (type != null) {
@@ -573,6 +577,7 @@ public class RoomOrderServiceImpl
     }
 
     private void fillOrderVO(OrderVO vo, RoomOrder o) {
+        vo.setSandboxEnabled(sandbox.isPresent());
         vo.setId(o.getId());
         vo.setOrderNo(o.getOrderNo());
         vo.setUserId(o.getUserId());

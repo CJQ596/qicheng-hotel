@@ -28,6 +28,8 @@ public class OrderVO {
     private BigDecimal payPrice;
     private Integer orderStatus;
     private String orderStatusDesc;
+    private String payType;
+    private boolean sandboxEnabled;
     private Integer payStatus;
     private String payStatusDesc;
     private LocalDateTime payTime;
