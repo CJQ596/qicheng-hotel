@@ -2,7 +2,7 @@ import { createServer } from 'vite'
 
 const servers = []
 try {
-  for (const mode of ['web', 'admin', 'cleaner']) {
+  for (const mode of ['web', 'admin']) {
     const server = await createServer({ mode, server: { host: '127.0.0.1' } })
     servers.push(server)
     await server.listen()

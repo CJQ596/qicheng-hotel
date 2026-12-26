@@ -4,7 +4,7 @@
 
 **当前开发版在 [`develop`](https://github.com/CJQ596/qicheng-hotel/tree/develop)。** 默认分支 `main` 保留 M0 旧版。使用单店数据库前请先核对分支，避免用旧版服务连接新库。
 
-[微信小程序方案](docs/miniapp-migration.md) · [支付宝沙箱](docs/alipay-sandbox.md) · [架构与数据模型](docs/architecture.md) · [Web 三端设计](docs/portals.md)
+[微信小程序方案](docs/miniapp-migration.md) · [支付宝沙箱](docs/alipay-sandbox.md) · [架构与数据模型](docs/architecture.md) · [Web 双端设计](docs/portals.md)
 
 | 游客查房 | 我的订单 | 会员中心 | 保洁工作台 |
 |:---:|:---:|:---:|:---:|
@@ -17,18 +17,16 @@
 | [微信小程序](hotel-miniapp/src/) | 住客从「订房」「订单」「我的」进入。有 `clean:task:my` 权限的员工可从「我的 → 保洁工作台」切换身份 |
 | [PC 管理端](http://127.0.0.1:5174/) | 前台分房、登记入住退房、派工与重派。管理员管理房量、会员、评价、账号、权限和日志 |
 | [住客网页](http://127.0.0.1:5173/rooms) | 支持查房、预订、积分抵扣、评价，以及可选的电脑端支付宝沙箱付款与退款 |
-| [保洁 H5](http://127.0.0.1:5175/tasks) | 保留独立网页入口，可对照小程序核查本人任务和完成记录 |
 
 按房型逐夜扣减库存，**办理入住时才分配房号**。周五入住、周日退房，占用周五和周六两晚。退房自动生成保洁任务，清扫完成后房间恢复空闲。
 
 <details>
-<summary>查看住客网页、PC 管理端与保洁 H5 截图</summary>
+<summary>查看住客网页、PC 管理端 截图</summary>
 
 ![住客网页查房](docs/rooms.png)
 
 ![管理端经营概览与未来七天待入住订单](docs/admin.png)
 
-<img src="docs/cleaner.png" width="360" alt="保洁端查看 501 号房待清扫任务">
 
 </details>
 
@@ -62,11 +60,11 @@
 | MySQL | `localhost:3306` | 数据库 `hotel_db_v2`，本地账号 `root` |
 | Redis | `localhost:6379` | V2 使用独立逻辑库 2 |
 | 后端 | `127.0.0.1:8080` | Spring Boot 3、MyBatis-Plus、JWT |
-| 三个 Web 站点 | `127.0.0.1:5173 / 5174 / 5175` | Vue 3、TypeScript、Vite、Pinia、Element Plus |
+| 两个 Web 站点 | `127.0.0.1:5173 / 5174` | Vue 3、TypeScript、Vite、Pinia、Element Plus |
 
 ### 1. 准备数据库
 
-**已有 `hotel_db_v2`** 时跳过建表。M5 单店库升级前先在副本演练[保洁人员增量迁移与回退](docs/miniapp-m5-1/README.md#增量迁移与回退)。新服务需要 `cleaner` 表和 `clean_task.version`，须与新版 PC、微信和 H5 同步切换。若已包含 `room_type_inventory` 和 `order_room_hold`，可以先做只读检查。
+**已有 `hotel_db_v2`** 时跳过建表。M5 单店库升级前先在副本演练[保洁人员增量迁移与回退](docs/miniapp-m5-1/README.md#增量迁移与回退)。新服务需要 `cleaner` 表和 `clean_task.version`，须与新版 PC 和微信 同步切换。若已包含 `room_type_inventory` 和 `order_room_hold`，可以先做只读检查。
 
 ```powershell
 mysql -h localhost -u root -p hotel_db_v2 -e "source docs/check-inventory.sql"
@@ -128,7 +126,6 @@ npm.cmd run dev:mp-weixin
 |---|---|---|
 | 用户端 | `npm.cmd run dev:web` | 游客可查房，手机号首次登录注册 |
 | 管理端 | `npm.cmd run dev:admin` | 至少拥有一个管理页面对应的权限 |
-| 保洁端 | `npm.cmd run dev:cleaner` | 具备 `clean:task:my` 权限 |
 
 ## 本地演示
 
@@ -154,7 +151,7 @@ WHERE u.phone = '替换为已注册的管理员手机号' AND u.is_deleted = 0
 |---|---|---|
 | 根目录 | 后端日期、沙箱验签与订单状态单测 | `mvn.cmd -pl hotel-server test` |
 | 根目录 | Docker 容器集成测试与打包 | `mvn.cmd -pl hotel-server package '-Dtest=*Test,*IT'` |
-| 根目录 | 三个 Web 站点类型检查与构建 | `npm.cmd run build` |
+| 根目录 | 两个 Web 站点类型检查与构建 | `npm.cmd run build` |
 | `hotel-miniapp` | 小程序单测 | `npm.cmd test -- --no-file-parallelism` |
 | `hotel-miniapp` | 类型检查 | `npm.cmd run type-check` |
 | `hotel-miniapp` | 微信发布构建 | `npm.cmd run build:mp-weixin` |
@@ -170,9 +167,9 @@ WHERE u.phone = '替换为已注册的管理员手机号' AND u.is_deleted = 0
 | 入口 | 内容 |
 |---|---|
 | [微信小程序](hotel-miniapp/src/) | 订房、订单、我的与预订、会员、保洁分包 |
-| [用户端](hotel-web/src/) · [管理端](hotel-admin/src/) · [保洁端](hotel-cleaner/src/) | 各站点页面和路由 |
-| [Web 共享代码](packages/shared/src/) | Web 三端的请求、登录、状态和类型 |
-| [三端设计](docs/portals.md) | 项目目录、依赖、权限、任务流程与验收 |
+| [用户端](hotel-web/src/) · [管理端](hotel-admin/src/) | 各站点页面和路由 |
+| [Web 共享代码](packages/shared/src/) | Web 双端的请求、登录、状态和类型 |
+| [双端设计](docs/portals.md) | 项目目录、依赖、权限、任务流程与验收 |
 | [hotel-server/src](hotel-server/src/) | 后端业务、配置与自动化测试 |
 | [开发指南](docs/architecture.md) | 架构、ER 图、状态机、交易流程、业务错误码和升级说明 |
 | [接口契约](docs/openapi.yaml) | 核心接口摘录，完整接口以对应配置启动后的 `/v3/api-docs` 为准 |
