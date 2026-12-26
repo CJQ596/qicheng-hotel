@@ -5,6 +5,7 @@ import { todayInShanghai, validStay, type Stay } from '../utils/stay'
 export type Order = Stay & {
   id: number
   orderNo: string
+  pointsDeduct?: number
   typeName: string | null
   days: number
   totalPrice: number
@@ -31,9 +32,10 @@ export function actions(order: Order, now: number): Action[] {
   return [2, 3].includes(order.orderStatus) && order.payStatus === 1 ? ['refund'] : []
 }
 
-export function changeOrder(id: number, action: Action) {
-  return useSession().authorized(token => request<void>('/user/order/' + action + '/' + id, {
-    method: 'POST', header: { Authorization: 'Bearer ' + token }
+export function changeOrder(id: number, action: Action, points = 0) {
+  const deduct = action === 'pay' && points > 0
+  return useSession().authorized(token => request<void>('/user/order/' + action + '/' + id + (deduct ? '/points' : ''), {
+    method: 'POST', data: deduct ? { usePoints: points } : undefined, header: { Authorization: 'Bearer ' + token }
   }, true))
 }
 

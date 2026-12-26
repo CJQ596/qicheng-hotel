@@ -5,6 +5,8 @@ import { useSession } from '../src/stores/session'
 import { actions, changeOrder, createOrder, failure, orderDetail, type Order } from '../src/api/orders'
 import { oneNight, todayInShanghai } from '../src/utils/stay'
 
+import { deduction } from '../src/pkg-booking/deduction'
+
 const send = vi.fn()
 const stay = { roomTypeId: 3, ...oneNight(todayInShanghai()) }
 function respond(data: unknown, code = 200) {
@@ -19,6 +21,23 @@ beforeEach(async () => {
   send.mockClear()
 })
 afterEach(() => { vi.unstubAllGlobals(); send.mockReset() })
+
+it('caps points at the smaller of balance and discounted price, in cents', () => {
+  expect(deduction(0.29, 100, '29')).toMatchObject({ valid: true, remaining: '0.00', max: 29 })
+  expect(deduction(298, 232, '123').remaining).toBe('296.77')
+  expect(deduction(298, 0, '').remaining).toBe('298.00')
+  for (const input of ['30', '-1', '2.3', '1e1']) expect(deduction(500, 29, input).valid).toBe(false)
+})
+
+it('only sends usePoints on points payment and never falls back after timeout', async () => {
+  send.mockImplementationOnce(({ fail }) => fail())
+  await expect(changeOrder(42, 'pay', 123)).rejects.toMatchObject({ code: 0 })
+  expect(send).toHaveBeenCalledTimes(1)
+  expect(send.mock.calls[0][0]).toMatchObject({ url: expect.stringContaining('/pay/42/points'), data: { usePoints: 123 } })
+  respond(null)
+  await changeOrder(42, 'refund', 123)
+  expect(send.mock.calls[1][0].data).toBeUndefined()
+})
 
 it('posts only the selected room and dates using the current session', async () => {
   respond('new')
