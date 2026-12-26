@@ -75,7 +75,7 @@
 
 ### 4.1 新表 cleaner
 
-与[当前建表基线](hotel_db.sql)一致，使用 InnoDB、utf8mb4，ID 与现有有符号 BIGINT 对齐。下表是设计说明，实施时再提供脚本。
+与[当前建表基线](sql/init.sql)一致，使用 InnoDB、utf8mb4，ID 与现有有符号 BIGINT 对齐。下表是设计说明，实施时再提供脚本。
 
 | 字段 | 拟用类型与约束 | 说明 |
 | --- | --- | --- |
@@ -370,7 +370,7 @@ BJ000057  员工乙  138****0057   在职  2026-12-12      2       0         0  
 | Web 共享与 H5 | 复用现有请求封装 | `packages/shared/src/types/clean.ts`、`api/auth.ts`、`stores/auth.ts`、`staff.ts`，`hotel-cleaner/src/Tasks.vue`、`router.ts` |
 | 小程序 | 无新页面或分包 | `hotel-miniapp/src/api/auth.ts`、`stores/session.ts`、`pages/me/index.vue`、`pkg-cleaner/tasks.ts`、`desk.ts`、`tasks.vue`，复核 `App.vue` 前台续期 |
 | 测试 | `cleaner/CleanerStaffTest.java`、`cleaner/CleanerStaffIT.java`，共用隔离测试初始化 | `booking/BookingInventoryIT.java`、`hotel-miniapp/tests/cleaner.test.ts`、`hotel-miniapp/tests/session.test.ts`。旧用例直接插入角色关系的准备步骤改为真实入职，另留仅有角色的反例。 |
-| 数据与文档 | `docs/migrate-cleaner-staff.sql`、`docs/check-cleaner-staff.sql`、`docs/rollback-cleaner-staff.sql`、`docs/miniapp-m5-1/README.md` | `docs/hotel_db.sql` 仅更新空库基线，`docs/openapi.yaml`、`docs/architecture.md`、`docs/portals.md`、`docs/miniapp-migration.md`、根 README。保留 M5 的原始验收记录。 |
+| 数据与文档 | `docs/migrate-cleaner-staff.sql`、`docs/check-cleaner-staff.sql`、`docs/rollback-cleaner-staff.sql`、`docs/miniapp-m5-1/README.md` | `docs/sql/init.sql` 仅更新空库基线，`docs/openapi.yaml`、`docs/architecture.md`、`docs/portals.md`、`docs/miniapp-migration.md`、根 README。保留 M5 的原始验收记录。 |
 
 ## 9. 事务、并发和异常处理
 

@@ -929,11 +929,11 @@ class BookingInventoryIT {
 
     private static Path locateSchema() {
         for (Path dir = Paths.get("").toAbsolutePath(); dir != null; dir = dir.getParent()) {
-            Path candidate = dir.resolve("docs").resolve("hotel_db.sql");
+            Path candidate = dir.resolve("docs").resolve("sql").resolve("init.sql");
             if (Files.exists(candidate)) {
                 return candidate;
             }
         }
-        throw new IllegalStateException("找不到 docs/hotel_db.sql");
+        throw new IllegalStateException("找不到 docs/sql/init.sql");
     }
 }

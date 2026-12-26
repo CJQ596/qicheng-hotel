@@ -230,7 +230,7 @@ flowchart LR
 |---|---|
 | 本机服务 | 沿用 `hotel-server/config/application-local.yml` 和现有本地密钥。确认 `hotel_db_v2`、Redis 逻辑库 2、定时任务关闭。现有 3 房型、5 间房和三个虚构账号可用于只读对照 |
 | 模拟器 | 在小程序本地环境文件 `.env.development.local` 设置公开的 `VITE_API_BASE_URL`，先验证 `http://127.0.0.1:8080`。Web 的 `/gateway` 依赖 Vite 代理，小程序直接访问后端。仅在开发者工具本地调试时使用必要的域名校验例外 |
-| 写入与并发测试 | 单独还原测试副本，使用独立 Redis 和虚构数据。另备第二名保洁与双角色账号，模拟满房、重派、权限撤销与超时。不得重新导入 `docs/hotel_db.sql`、重跑单店迁移或清空共享缓存 |
+| 写入与并发测试 | 单独还原测试副本，使用独立 Redis 和虚构数据。另备第二名保洁与双角色账号，模拟满房、重派、权限撤销与超时。不得重新导入 `docs/sql/init.sql`、重跑单店迁移或清空共享缓存 |
 | 真机预览 | 微信开发者工具已安装并登录。仍需核对微信 AppID、成员权限、基础库、测试设备及允许的请求和图片域名。手机上的 localhost 指向手机自身，优先使用隔离的 HTTPS 测试服务。禁止把本地固定验证码服务暴露到公网 |
 
 在 `manifest.json` 分清 DCloud 应用标识与 `mp-weixin` 的微信 AppID。客户端构建变量按公开信息处理，`AppSecret`、数据库密码、JWT 密钥和验证码只留服务端。本地环境文件、`project.private.config.json`、编译产物、缓存和账号会话不提交。

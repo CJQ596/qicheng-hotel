@@ -52,11 +52,11 @@
 
 ## 只读核对
 
-在**隔离副本**的 MySQL 客户端中，将下列变量替换为本次退房前后记录的订单号与任务 ID。由仓库根目录启动客户端，执行 [同单检查](check.sql) 和 [全库库存检查](../check-inventory.sql)。任务表没有订单号，需同时核对退房前后新增的任务及房间。
+在**隔离副本**的 MySQL 客户端中，将下列变量替换为本次退房前后记录的订单号与任务 ID。由仓库根目录启动客户端，执行 [同单检查](../sql/check-booking-flow.sql) 和 [全库库存检查](../check-inventory.sql)。任务表没有订单号，需同时核对退房前后新增的任务及房间。
 
 ```sql
 SET @m5_order = 'ORD20261226000001', @m5_task = 1;
-source docs/miniapp-m5/check.sql
+source docs/sql/check-booking-flow.sql
 source docs/check-inventory.sql
 ```
 

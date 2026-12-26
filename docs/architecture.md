@@ -1,6 +1,6 @@
 # 栖程酒店开发指南
 
-[返回首页](../README.md) · [核心接口](openapi.yaml) · [表结构与演示数据](hotel_db.sql) · [库存对账](check-inventory.sql)
+[返回首页](../README.md) · [核心接口](openapi.yaml) · [表结构与演示数据](sql/init.sql) · [库存对账](check-inventory.sql)
 
 ## 从一次预订看系统分工
 

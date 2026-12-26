@@ -79,10 +79,10 @@ mysql -h localhost -u root -p hotel_db_v2 -e "source docs/check-inventory.sql"
 
 ```powershell
 mysql -h localhost -u root -p -e "CREATE DATABASE hotel_db_v2 CHARACTER SET utf8mb4"
-mysql --default-character-set=utf8mb4 -h localhost -u root -p hotel_db_v2 -e "source docs/hotel_db.sql"
+mysql --default-character-set=utf8mb4 -h localhost -u root -p hotel_db_v2 -e "source docs/sql/init.sql"
 ```
 
-[初始化脚本](docs/hotel_db.sql)创建 26 张表和 36 个外键，写入 3 个房型、5 间客房和基础角色。请勿在已有业务数据的库上重复执行。
+[初始化脚本](docs/sql/init.sql)创建 26 张表和 36 个外键，写入 3 个房型、5 间客房和基础角色。请勿在已有业务数据的库上重复执行。
 
 </details>
 
@@ -173,4 +173,4 @@ WHERE u.phone = '替换为已注册的管理员手机号' AND u.is_deleted = 0
 | [hotel-server/src](hotel-server/src/) | 后端业务、配置与自动化测试 |
 | [开发指南](docs/architecture.md) | 架构、ER 图、状态机、交易流程、业务错误码和升级说明 |
 | [接口契约](docs/openapi.yaml) | 核心接口摘录，完整接口以对应配置启动后的 `/v3/api-docs` 为准 |
-| [初始化 SQL](docs/hotel_db.sql) · [只读对账 SQL](docs/check-inventory.sql) | 空库建表、演示数据和库存核对 |
+| [初始化 SQL](docs/sql/init.sql) · [只读对账 SQL](docs/check-inventory.sql) | 空库建表、演示数据和库存核对 |

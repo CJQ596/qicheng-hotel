@@ -226,7 +226,7 @@ WHERE u.phone = '替换为已注册的手机号' AND u.is_deleted = 0
 | 现象 | 原因与处理 |
 |---|---|
 | `Access denied for user 'root'@'localhost'` | 配置中的 MySQL 密码不正确，核对步骤 2 的 `password` |
-| `Unknown database 'hotel_ai_v2'` | 库不存在，按 README 重新建库并导入 `docs/hotel_db.sql` |
+| `Unknown database 'hotel_ai_v2'` | 库不存在，按 README 重新建库并导入 `docs/sql/init.sql` |
 | `Unable to connect to Redis` 或登录 500 | Redis 未启动，执行步骤 3 |
 | `The signing key's size is ... bits ... not secure enough` | `jwt.secret` 过短，使用步骤 1 生成的 48 字节值 |
 | `AES解密失败`、`IllegalArgumentException` | `aes-key`/`aes-iv` 不是 Base64 或长度不对；iv 必须 16 字节 |
