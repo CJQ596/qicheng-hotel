@@ -1,5 +1,7 @@
 # 栖程酒店 V2 微信小程序开发方案
 
+当前使用微信保洁分包，M5.2 已移除独立保洁 H5。下文阶段记录描述当时的验收范围。
+
 **当前进度**　M0、单店重构、[M1 游客查房](miniapp-m1/README.md)、[M2a 本机演示登录与会话](miniapp-m2a/README.md)、[M2b 预订与订单](miniapp-m2b/README.md)、[M3 会员与评价](miniapp-m3/README.md) 和 [M4 保洁](miniapp-m4/README.md) 已完成。[M5 联调](miniapp-m5/README.md)通过微信模拟器与 PC 本地演示验收。[M5.1 保洁人员](miniapp-m5-1/README.md)已完成 PC、微信模拟器和 H5 隔离联调。真机与正式发布未验证，正式微信登录和真实支付不在当前范围。
 
 **目标演示**　住客在微信选两晚、预订并模拟支付，前台在 PC 办理入住、退房和派工，保洁员在同一小程序接单、完成清扫，前台看到客房恢复空闲。住客可查看已完成订单并评价。
@@ -17,7 +19,7 @@
 
 - 单店直接显示酒店资料，按房型和日期预订。取消选酒店步骤，客户端无须传酒店 ID。前台办理入住时才分配实际房号。
 - 首版覆盖本地演示登录和模拟支付。正式微信身份绑定单独设计。真实支付、推送、AI、餐饮、多店管理、小程序管理后台均不在首版范围。
-- 保留 `hotel-web` 和 `hotel-cleaner` 对照业务行为并供回退。M5 通过后再决定是否归档，PC 管理端继续使用。
+- 官网与管理后台各自独立，保洁人员从微信「我的」进入工作台。
 - 运行配置参考 [启动说明](../README.md)，交接状态见 [agent.md](../agent.md)。这里只记录设计、实施顺序和验收标准。
 
 ## 2. 开发顺序
@@ -56,7 +58,6 @@ hotel-ai-v2/
 ├── hotel-server/                     Spring Boot 单店服务
 ├── hotel-admin/                      PC 管理后台
 ├── hotel-web/                        住客 Web 对照
-├── hotel-cleaner/                    保洁 H5 对照
 ├── packages/shared/src/              现有浏览器端共享代码
 ├── packages/domain/src/              可选，出现实际跨端复用后再提取
 └── hotel-miniapp/                    独立 npm 工程
@@ -86,7 +87,7 @@ hotel-ai-v2/
         └── static/                   本地图标及缺图占位
 ~~~
 
-**工程隔离。** 根目录 [tsconfig.json](../tsconfig.json) 的 `hotel-*/src` 会把新工程也纳入 Web 检查，且 `@/*` 指向 `packages/shared/src/*`。M1 先将根配置的匹配范围收窄至三个 Web 工程，保留已有共享目录和 Vite 配置。小程序单独设置 `@/*` 指向自己的 `src/*`，同步配置 TypeScript 与构建别名。依赖、锁文件、安装和构建均在 `hotel-miniapp/` 内完成。
+**工程隔离。** 根目录 [tsconfig.json](../tsconfig.json) 的 `hotel-*/src` 会把新工程也纳入 Web 检查，且 `@/*` 指向 `packages/shared/src/*`。根配置仅包含官网和管理后台两个工程，保留已有共享目录和 Vite 配置。小程序单独设置 `@/*` 指向自己的 `src/*`，同步配置 TypeScript 与构建别名。依赖、锁文件、安装和构建均在 `hotel-miniapp/` 内完成。
 
 **复用规则。** 对照 [Web 请求封装](../packages/shared/src/api/http.ts)、[日期工具](../packages/shared/src/utils/stay.ts) 和 [共享类型](../packages/shared/src/types/index.ts) 核对行为。浏览器跳转、Axios 拦截器、Element Plus 提示、localStorage 由小程序适配。仅在两端确实需要且通过编译验证后，提取无浏览器依赖的类型、状态常量和纯函数。保洁与会员独有的接口、资源留在各自分包，主包不反向导入分包页面。
 
@@ -218,7 +219,7 @@ flowchart LR
 | PC 前台 | `POST /admin/roomOrder/checkIn/{orderId}`、`POST /admin/roomOrder/finish/{orderId}` | 前台完成分房与入住登记。退房、房态改为待清扫、生成任务须一起成功或回滚 |
 | PC 派工 | `GET /admin/clean/task/page`、`POST /admin/clean/task/assign`、`POST /admin/clean/task/reassign` | 核对员工权限、楼层、房号、任务 ID 与负责人 |
 | 保洁工作台 | `GET /cleaner/task/my` | 传 `status`、`pageNum`、`pageSize`。使用列表卡片展开详情，目前没有单任务详情接口 |
-| 保洁操作 | `POST /cleaner/task/accept/{id}`、`POST /cleaner/task/finish/{id}`、`POST /cleaner/task/error` | 上报 JSON 含 `taskId`、`errorDesc`，去除首尾空格后 1 至 255 字。操作后刷新列表 |
+| 保洁操作 | `POST /cleaner/task/accept/{id}`、`POST /cleaner/task/finish/{id}`、`POST /cleaner/task/error` | 三种操作都提交 `version`，上报 JSON 还含 `taskId`、`errorDesc`，去除首尾空格后 1 至 255 字。操作后刷新列表 |
 
 任务正常流程为 1 待派工 → 2 已派工 → 3 清扫中 → 4 已完成。异常从 3 转为 5，前台重派后回到 2。仅本人已派任务显示「开始清扫」，仅本人清扫中任务显示「完成」和「上报异常」。PC 接口仅供联调对照，小程序不调用管理接口。
 
@@ -240,7 +241,7 @@ flowchart LR
 1. 在 `hotel-miniapp/` 内按已选模板生成锁文件，使用 `npm.cmd ci` 验证可重复安装。执行小程序独立类型检查及单测，脚本名以落地清单为准。
 2. 运行 `npm.cmd run dev:mp-weixin`，在微信开发者工具导入编译后的目录，预期为 `hotel-miniapp/dist/dev/mp-weixin/`。以实际生成 `app.json` 的目录为准，核对 AppID、页面注册和请求地址。
 3. 运行 `npm.cmd run build:mp-weixin`，检查 `hotel-miniapp/dist/build/mp-weixin/` 的主包、分包体积、资源、请求地址和调试开关。检查工具中的包体分析，防止保洁资源进入首屏。
-4. 回仓库根目录运行 `npm.cmd run build`，验证原 Web 三端类型和构建。如改动后端或共享契约，补跑隔离后端测试和对应 Web 流程。发布构建成功只说明产物可生成。
+4. 回仓库根目录运行 `npm.cmd run build`，验证官网与管理后台的类型和构建。如改动后端或共享契约，补跑隔离后端测试和对应 Web 流程。发布构建成功只说明产物可生成。
 
 ### 7.3 正式微信登录另行接入
 
@@ -277,4 +278,4 @@ M2a 先复用隔离环境的手机号演示登录。若要面向真实用户，�
 
 每阶段保存提交号、环境、测试数据范围、执行步骤、预期与实际结果。异常注明复现条件。暂缺 AppID 权限、真机或测试域名时标为「未验证」，不计入通过项。M1 首次评审只看游客查房，不以正式微信登录为前置条件。
 
-如小程序验收失败，停止推广该版本，保留住客 Web 和保洁 H5。服务端继续使用与单店库匹配的版本，不能直接将旧版 `main` 接到单店库。涉及数据变更时按 [升级与回退](architecture.md#升级与回退) 恢复至新库并核对，保留已有订单和业务记录。正式发布另行确认。
+如小程序验收失败，停止推广该版本，保留官网并回退到已经验收的微信版本。服务端继续使用与单店库匹配的版本，不能直接将旧版 `main` 接到单店库。涉及数据变更时按 [升级与回退](architecture.md#升级与回退) 恢复至新库并核对，保留已有订单和业务记录。正式发布另行确认。

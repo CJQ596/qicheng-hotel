@@ -1170,6 +1170,152 @@ paths:
                     $ref: '#/components/schemas/StaffHistory'
       summary: 任职历史分页
       description: 需 clean:staff:manage，路径 id 为档案 ID。
+  /admin/operations/typeOptions:
+    get:
+      tags:
+      - 经营查询
+      summary: 房型选项
+      description: 需要 room:manage 权限
+      operationId: operationsTypeoptions
+      responses:
+        '200':
+          description: 按业务码判断结果
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ROperationsRows'
+  /admin/operations/rooms:
+    get:
+      tags:
+      - 经营查询
+      summary: 客房及所属房型
+      description: 需要 room:manage 权限
+      operationId: operationsRooms
+      responses:
+        '200':
+          description: 按业务码判断结果
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ROperationsRows'
+  /admin/operations/accounts:
+    get:
+      tags:
+      - 经营查询
+      summary: 账号与脱敏手机号
+      description: 需要 system:user:manage 权限
+      operationId: operationsAccounts
+      parameters:
+      - name: search
+        in: query
+        schema:
+          type: string
+          default: ''
+      responses:
+        '200':
+          description: 按业务码判断结果
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ROperationsRows'
+  /admin/operations/members:
+    get:
+      tags:
+      - 经营查询
+      summary: 会员与有效券数量
+      description: 需要 system:points:manage 权限
+      operationId: operationsMembers
+      responses:
+        '200':
+          description: 按业务码判断结果
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ROperationsRows'
+  /user/order/sandbox/{id}/checkout:
+    post:
+      tags:
+      - 支付宝沙箱
+      summary: 创建沙箱收银台签名参数
+      description: 仅启用 alipay-sandbox 且未启用 prod 时开放，限本人订单。
+      operationId: sandboxCheckout
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        '200':
+          description: 按业务码判断结果
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RMapStringObject'
+  /user/order/sandbox/{id}/sync:
+    post:
+      tags:
+      - 支付宝沙箱
+      summary: 主动核对沙箱支付结果
+      description: 仅启用 alipay-sandbox 且未启用 prod 时开放，限本人订单。
+      operationId: sandboxSync
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        '200':
+          description: 按业务码判断结果
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ROrderDetailVO'
+  /user/order/sandbox/{id}/cancel:
+    post:
+      tags:
+      - 支付宝沙箱
+      summary: 核对后关闭沙箱交易
+      description: 仅启用 alipay-sandbox 且未启用 prod 时开放，限本人订单。
+      operationId: sandboxCancel
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        '200':
+          description: 按业务码判断结果
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ROrderDetailVO'
+  /user/order/sandbox/{id}/refund:
+    post:
+      tags:
+      - 支付宝沙箱
+      summary: 申请原路全额退款
+      description: 仅启用 alipay-sandbox 且未启用 prod 时开放，限本人订单。
+      operationId: sandboxRefund
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        '200':
+          description: 按业务码判断结果
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ROrderDetailVO'
 components:
   securitySchemes:
     bearerAuth:
@@ -1177,6 +1323,18 @@ components:
       scheme: bearer
       bearerFormat: JWT
   schemas:
+    ROperationsRows:
+      type: object
+      properties:
+        code:
+          type: integer
+        message:
+          type: string
+        data:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
     RVoid:
       type: object
       properties:

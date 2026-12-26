@@ -6,11 +6,12 @@
 
 ```mermaid
 flowchart LR
-    V[用户端 / 管理端 / 保洁端] -->|HTTP JSON| W[Spring MVC]
+    V[PC 官网 / PC 管理后台 / 微信双角色小程序] -->|HTTP JSON| W[Spring MVC]
     W --> A[身份与权限拦截器]
     A --> S[订单和库存服务]
     A --> R[(Redis 会话)]
-    S --> M[(MySQL 订单与日库存)]
+    S --> Q[MyBatis-Plus 与 MyBatis XML]
+    Q --> M[(MySQL 订单与日库存)]
     T[每分钟扫描超时订单] --> S
     S --> R
 ```
@@ -135,3 +136,13 @@ Get-Content -Raw -Encoding utf8 docs/migrate-single-hotel.sql | mysql --default-
 [日期测试](../hotel-server/src/test/java/com/hotel/system/booking/StayDatesTest.java) 覆盖入住和退房边界。[集成测试](../hotel-server/src/test/java/com/hotel/system/booking/BookingInventoryIT.java) 使用真实 MySQL 和 Redis，覆盖 200 线程抢 10 间房、跨夜回滚、重复取消、日库存对账、维修容量、并发分房、多人退房、单店房号唯一性、退款和积分回滚、派工归属、异常重派、房态恢复、分页及会话失效。
 
 浏览器演示步骤见[本地演示](../README.md#本地演示)。并发测试验证库存正确性，不代表生产吞吐量。
+
+## 数据访问与客户端边界
+
+官网和后台共用 packages/shared 下的 Axios、会话、登录和类型。微信工程独立安装依赖，主包承载登录与查房，预订、会员和保洁各自分包。浏览器通过 /gateway 转发，微信使用独立 API 地址。
+
+服务层负责事务。普通单表访问使用 MyBatis-Plus，经营统计、档案筛选、审计、任务更新等 SQL 位于 [Mapper XML](../hotel-server/src/main/resources/mapper/)。库存的原子扣减与归还保留在 [库存 Mapper](../hotel-server/src/main/java/com/hotel/system/mapper/RoomTypeInventoryMapper.java)。测试通过独立 JDBC 查询核对持久化结果。
+
+人员交接先按 ID 顺序锁定涉及的账号，再锁定档案。任务变更先锁房间再锁任务，核对负责人、状态与版本，更新必须影响一行。加锁查询清除本地缓存，审计写入加入同一事务。评价列表按分页顺序批量发送 Redis 点赞查询。
+
+参见[业务规则](business.md)、[库版本与恢复](database.md)及[测试矩阵](testing.md)。

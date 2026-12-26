@@ -4,7 +4,7 @@
 
 **当前开发版在 [`develop`](https://github.com/CJQ596/qicheng-hotel/tree/develop)。** 默认分支 `main` 保留 M0 旧版。使用单店数据库前请先核对分支，避免用旧版服务连接新库。
 
-[微信小程序方案](docs/miniapp-migration.md) · [支付宝沙箱](docs/alipay-sandbox.md) · [架构与数据模型](docs/architecture.md) · [Web 双端设计](docs/portals.md)
+[微信小程序方案](docs/miniapp-migration.md) · [支付宝沙箱](docs/alipay-sandbox.md) · [架构与数据模型](docs/architecture.md) · [业务流程](docs/business.md) · [数据库](docs/database.md) · [测试](docs/testing.md)
 
 | 游客查房 | 我的订单 | 会员中心 | 保洁工作台 |
 |:---:|:---:|:---:|:---:|
@@ -23,9 +23,9 @@
 <details>
 <summary>查看住客网页、PC 管理端 截图</summary>
 
-![住客网页查房](docs/rooms.png)
+![住客网页查房](docs/images/rooms.png)
 
-![管理端经营概览与未来七天待入住订单](docs/admin.png)
+![管理端经营概览与未来七天待入住订单](docs/images/admin.png)
 
 
 </details>
@@ -64,7 +64,7 @@
 
 ### 1. 准备数据库
 
-**已有 `hotel_db_v2`** 时跳过建表。M5 单店库升级前先在副本演练[保洁人员增量迁移与回退](docs/miniapp-m5-1/README.md#增量迁移与回退)。新服务需要 `cleaner` 表和 `clean_task.version`，须与新版 PC 和微信 同步切换。若已包含 `room_type_inventory` 和 `order_room_hold`，可以先做只读检查。
+**已有 `hotel_db_v2`** 时跳过建表。M5 单店库升级前先在副本演练[保洁人员增量迁移与回退](docs/miniapp-m5-1/README.md#增量迁移与回退)。新服务需要 `cleaner` 表和 `clean_task.version`，须与新版 PC 和微信同步切换。若已包含 `room_type_inventory` 和 `order_room_hold`，可以先做只读检查。
 
 ```powershell
 mysql -h localhost -u root -p hotel_db_v2 -e "source docs/check-inventory.sql"
@@ -90,7 +90,7 @@ mysql --default-character-set=utf8mb4 -h localhost -u root -p hotel_db_v2 -e "so
 
 先在根目录运行 `./scripts/setup-local.ps1`。[配置脚本](scripts/setup-local.ps1)首次运行时提示输入 MySQL 密码，并生成 `hotel-server/config/application-local.yml`。已有该文件时会保留原配置。需要手动配置时可参考[配置模板](hotel-server/src/main/resources/application-local.example.yml)。请保管好密钥，不要将本机配置提交到 Git。
 
-启动前核对私有配置的 JDBC 库名、Redis 逻辑库和任务开关。首次生成的本地配置使用 `hotel_db_v2` 和 Redis 2。无覆盖项时公共配置仍默认使用旧库 `hotel_ai_v2` 和 Redis 0，V2 必须显式配置目标库。酒店公开资料由 `hotel.info` 提供，名称、地址和电话可用 `HOTEL_NAME`、`HOTEL_ADDRESS`、`HOTEL_PHONE` 覆盖。
+启动前核对私有配置的 JDBC 库名、Redis 逻辑库和任务开关。首次生成的本地配置使用 `hotel_db_v2` 和 Redis 2。公共配置要求显式提供数据源 URL（本地配置、`DB_URL` 或 `SPRING_DATASOURCE_URL`）。未覆盖 Redis 配置时使用逻辑库 0，请核对隔离实例。酒店公开资料由 `hotel.info` 提供，名称、地址和电话可用 `HOTEL_NAME`、`HOTEL_ADDRESS`、`HOTEL_PHONE` 覆盖。
 
 **接入历史库前先检查定时任务。** 本地模板关闭任务。开启后每分钟扫描一次，自动取消超过 30 分钟的普通待支付订单并归还库存。暂停期间超时订单仍占库存，无法继续支付。核对环境后可通过 `APP_JOBS_ENABLED` 设置开关，重启后端生效。沙箱启用后有独立的对账任务，即使普通任务关闭也会运行。
 
@@ -118,9 +118,9 @@ npm.cmd run dev:mp-weixin
 3. 模拟器默认直连 `http://127.0.0.1:8080`。需要切换后端时，参考[环境示例](hotel-miniapp/.env.example)设置 `hotel-miniapp/.env.development.local` 中的 `VITE_API_BASE_URL` 并重启编译。仅在本机模拟器调试时按需关闭域名校验。
 4. 先用游客身份查房。演示登录只在开发构建访问本机回环地址时开放。真机无法通过手机的 `127.0.0.1` 访问电脑，需另行准备可达的 HTTPS 测试服务和合法域名。
 
-### 4. 启动 PC 管理端及 Web 对照端
+### 4. 启动 PC 管理后台及酒店官网
 
-在仓库根目录执行一次 `npm.cmd ci`。如遇镜像问题，可用 `npm.cmd ci --replace-registry-host=always --registry=https://registry.npmjs.org/`。运行 `npm.cmd run dev:all` 可在同一终端启动三个站点。需要单独调试时，按下表只启动对应站点。
+在仓库根目录执行一次 `npm.cmd ci`。如遇镜像问题，可用 `npm.cmd ci --replace-registry-host=always --registry=https://registry.npmjs.org/`。运行 `npm.cmd run dev:all` 可在同一终端启动两个站点。需要单独调试时，按下表只启动对应站点。
 
 | 入口 | 命令 | 登录条件 |
 |---|---|---|
@@ -156,11 +156,11 @@ WHERE u.phone = '替换为已注册的管理员手机号' AND u.is_deleted = 0
 | `hotel-miniapp` | 类型检查 | `npm.cmd run type-check` |
 | `hotel-miniapp` | 微信发布构建 | `npm.cmd run build:mp-weixin` |
 
-没有 Docker 时，可用[本地测试脚本](scripts/test-local.ps1)。先在单独终端设置 `HOTEL_TEST_REDIS_PORT` 指向**独立测试实例**，核对端口后再执行 `./scripts/test-local.ps1`。集成测试使用逻辑库 15，端口默认 6379，请避开共享实例。脚本需要 MySQL 临时建库权限，结束时删除当次创建的随机测试库。
+没有 Docker 时，可用[本地测试脚本](scripts/test-local.ps1)。先在单独终端设置 `HOTEL_TEST_REDIS_PORT` 指向**独立测试实例**，核对端口后再执行 `./scripts/test-local.ps1`。集成测试使用逻辑库 15，不接受 6379 端口。脚本需要 MySQL 临时建库权限，结束时删除当次创建的随机测试库。
 
 小程序发布产物在 `hotel-miniapp/dist/build/mp-weixin`，构建通过不代表真机验收或发布完成。
 
-后端 JAR 输出到 `hotel-server/target/`，运行时从 `hotel-server/` 目录启动以加载外部配置。前端产物分别位于三个站点的 `dist/` 目录。开发服务器将 `/gateway` 转发到后端并去掉此前缀，可用 `HOTEL_API` 修改转发目标。部署时配置等效代理或在构建前设置 `VITE_API_BASE_URL`，并让页面路由回退到 `index.html`。
+后端 JAR 输出到 `hotel-server/target/`，运行时从 `hotel-server/` 目录启动以加载外部配置。前端产物分别位于两个站点的 `dist/` 目录。开发服务器将 `/gateway` 转发到后端并去掉此前缀，可用 `HOTEL_API` 修改转发目标。部署时配置等效代理或在构建前设置 `VITE_API_BASE_URL`，并让页面路由回退到 `index.html`。
 
 ## 代码与文档
 
@@ -169,7 +169,7 @@ WHERE u.phone = '替换为已注册的管理员手机号' AND u.is_deleted = 0
 | [微信小程序](hotel-miniapp/src/) | 订房、订单、我的与预订、会员、保洁分包 |
 | [用户端](hotel-web/src/) · [管理端](hotel-admin/src/) | 各站点页面和路由 |
 | [Web 共享代码](packages/shared/src/) | Web 双端的请求、登录、状态和类型 |
-| [双端设计](docs/portals.md) | 项目目录、依赖、权限、任务流程与验收 |
+| [业务说明](docs/business.md) | 项目目录、依赖、权限、任务流程与验收 |
 | [hotel-server/src](hotel-server/src/) | 后端业务、配置与自动化测试 |
 | [开发指南](docs/architecture.md) | 架构、ER 图、状态机、交易流程、业务错误码和升级说明 |
 | [接口契约](docs/openapi.yaml) | 核心接口摘录，完整接口以对应配置启动后的 `/v3/api-docs` 为准 |

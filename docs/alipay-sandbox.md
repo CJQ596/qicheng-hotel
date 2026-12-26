@@ -6,7 +6,7 @@
 
 1. 在支付宝开放平台选择沙箱的网页/移动应用，启用公钥模式。将下列三项保存到 `hotel-server/config/alipay-sandbox.local`，每项一行。使用同一个应用的配置，密钥只保存在本机。不要在浏览器、截图、日志或 Git 中保存私钥。
 2. 在后端终端设置隔离库副本的完整 JDBC 地址 `SPRING_DATASOURCE_URL` 和独立 Redis 的 `SPRING_DATA_REDIS_HOST`、`SPRING_DATA_REDIS_PORT`。使用全新的测试副本，先检查其中没有待处理的历史沙箱交易。后端会主动查询和重试。
-3. 从仓库根目录启动后端。正常的 local 配置仍负责数据库凭据、登录等。若更改后端端口，另开终端设置 `HOTEL_API` 指向该服务并运行 `npm.cmd run dev:all`。前端沿用 5173、5174、5175，避免和日常服务冲突。
+3. 从仓库根目录启动后端。正常的 local 配置仍负责数据库凭据、登录等。若更改后端端口，另开终端设置 `HOTEL_API` 指向该服务并运行 `npm.cmd run dev:all`。前端沿用 5173、5174，避免和日常服务冲突。
 
 ```properties
 app.alipay.sandbox.app-id=<沙箱应用 ID>
