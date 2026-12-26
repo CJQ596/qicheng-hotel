@@ -11,7 +11,7 @@ const exiting = ref(false)
 const name = computed(() => session.user?.username?.replace(/1\d{10}/g, '住客') || '栖程住客')
 const phone = computed(() => session.user?.phone.replace(/^(\d{3})\d+(\d{4})$/, '$1 **** $2'))
 
-function open(page: 'profile' | 'points') {
+function open(page: 'profile' | 'points' | 'wallet') {
   uni.navigateTo({ url: '/pkg-member/' + page })
 }
 
@@ -53,6 +53,7 @@ async function exit(switching: boolean) {
           <text>{{ member ? member.points + ' 积分' : '积分明细' }} ›</text>
         </view>
         <view v-if="error" class="warning" @tap="load">{{ error }} · 点击重试</view>
+        <view class="link" @tap="open('wallet')">兑换与券包 <text>›</text></view>
         <button class="switch" @tap="exit(true)">切换账号</button>
       </template>
       <template v-else-if="session.canRetry">
@@ -77,6 +78,7 @@ async function exit(switching: boolean) {
 </style>
 
 <style scoped>
+.link { display: flex; justify-content: space-between; padding: 26rpx 4rpx; border-bottom: 1rpx solid #e5e9e3; }
 .benefit { margin-top: 30rpx; padding: 30rpx; border-radius: 18rpx; display: flex; justify-content: space-between; color: #ffdfa6; background: #174c3e; }
 .edit { padding: 20rpx 0 20rpx 16rpx; font-size: 26rpx; color: #125641; }
 .profile, .permissions { display: flex; align-items: center; }

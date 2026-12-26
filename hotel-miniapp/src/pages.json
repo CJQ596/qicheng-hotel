@@ -24,7 +24,8 @@
     "root": "pkg-member",
     "pages": [
       { "path": "profile", "style": { "navigationBarTitleText": "编辑资料" } },
-      { "path": "points", "style": { "navigationBarTitleText": "会员与积分" } }
+      { "path": "points", "style": { "navigationBarTitleText": "会员与积分" } },
+      { "path": "wallet", "style": { "navigationBarTitleText": "兑换与券包" } }
     ]
   }],
   "globalStyle": {
