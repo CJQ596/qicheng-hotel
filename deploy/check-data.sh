@@ -26,6 +26,7 @@ SQL
 issues=$(mysql_query < ../docs/check-inventory.sql)
 [ -z "$issues" ] || { echo 'Inventory needs review' >&2; exit 1; }
 echo 'MySQL OK - 26 tables, 36 foreign keys, staff permission and inventory checked'
-reply=$(compose exec -T redis redis-cli -n 2 ping)
+# Compose forwards stdin even with -T. PING needs no terminal input.
+reply=$(compose exec -T redis redis-cli -n 2 ping </dev/null)
 [ "$reply" = PONG ] || { echo 'Redis check failed' >&2; exit 1; }
 echo 'Redis OK - DB 2 PONG'
