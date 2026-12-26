@@ -2,6 +2,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 import { effectScope } from 'vue'
 import { useSession } from '../src/stores/session'
+import { validReason } from '../src/pkg-cleaner/tasks'
 import { createDesk } from '../src/pkg-cleaner/desk'
 
 const send = vi.fn()
@@ -94,6 +95,63 @@ it.each([404, 409, 0])('rechecks the list after a failed write (%i), without rep
   expect(send.mock.calls.map(([r]) => r.method)).toEqual(['GET', 'POST', 'GET'])
   expect(desk.notice.value).toBeTruthy()
   expect(desk.rows.value).toEqual([])
+})
+
+it('validates trimmed reasons at the API boundary', () => {
+  expect(validReason('  ')).toBe(false)
+  expect(validReason('  水  ')).toBe(true)
+  expect(validReason('灯'.repeat(255))).toBe(true)
+  expect(validReason('灯'.repeat(256))).toBe(false)
+})
+
+it('reports only a selected in-progress task and drops the draft after a reassignment', async () => {
+  const desk = await start()
+  desk.status.value = 3
+  answer(result([{ ...task, status: 3 }]))
+  await desk.show()
+  desk.report(9)
+  desk.reason.value = '  '
+  await desk.act(9, 'error')
+  expect(send).toHaveBeenCalledTimes(1)
+  desk.reason.value = '  门锁异常  '
+  answer(null)
+  answer(result([{ ...task, status: 5 }]))
+  await desk.act(9, 'error')
+  expect(send.mock.calls[1][0]).toMatchObject({
+    url: expect.stringContaining('/cleaner/task/error'), method: 'POST', data: { taskId: 9, errorDesc: '门锁异常' }
+  })
+  expect(desk.status.value).toBe(5)
+  expect(desk.reason.value).toBe('')
+  answer(result([]))
+  await desk.load()
+  await desk.act(9, 'finish')
+  expect(desk.rows.value).toEqual([])
+  expect(send).toHaveBeenCalledTimes(4)
+})
+
+it('requests independent history pages and recovers from a removed last page', async () => {
+  const desk = await start()
+  desk.status.value = 4
+  answer(result([{ ...task, status: 4 }], 11))
+  await desk.show()
+  answer(result([], 10))
+  answer(result([{ ...task, status: 4 }], 10))
+  await desk.load(4, 2)
+  expect(send.mock.calls[1][0].data).toEqual({ status: 4, pageNum: 2, pageSize: 10 })
+  expect(desk.page.value).toBe(1)
+  expect(desk.rows.value[0].status).toBe(4)
+})
+
+it('drops task data and draft on a foreground refresh with revoked permissions', async () => {
+  const desk = await start()
+  answer(result([task]))
+  await desk.show()
+  desk.reason.value = 'draft'
+  answer({ user: { id: 3, phone: 'masked', permissions: [] }, accessToken: 'c', refreshToken: 'd' })
+  await desk.session.restore()
+  expect(desk.rows.value).toEqual([])
+  expect(desk.reason.value).toBe('')
+  expect(switchTab).toHaveBeenCalledTimes(1)
 })
 
 it('clears denied tasks, drops only cleaner access and returns to the guest tab', async () => {

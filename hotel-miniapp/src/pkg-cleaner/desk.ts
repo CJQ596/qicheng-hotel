@@ -2,7 +2,7 @@ import { ref, shallowRef, watch } from 'vue'
 import { useSession } from '../stores/session'
 import { returnToTab } from '../platform/navigation'
 import { failure } from '../api/orders'
-import { myTasks, operate, type Action, pageSize, type Status, type Task } from './tasks'
+import { myTasks, operate, validReason, type Action, pageSize, type Status, type Task } from './tasks'
 
 // 页面实例独享。任务与展开状态不进缓存，隐藏、换号或撤权即清空。
 export function createDesk() {
@@ -17,6 +17,13 @@ export function createDesk() {
   const busy = ref(false)
   const notice = ref('')
   const confirming = ref(0)
+  const reporting = ref(0)
+  const reason = ref('')
+  function report(id: number) {
+    confirming.value = 0
+    reporting.value = id
+    reason.value = ''
+  }
   let visible = false
   let version = 0
 
@@ -25,7 +32,7 @@ export function createDesk() {
     loading.value = false
     rows.value = []
     busy.value = false
-    confirming.value = 0
+    report(0)
     notice.value = ''
     total.value = expanded.value = 0
     error.value = ''
@@ -70,14 +77,16 @@ export function createDesk() {
     if (!visible || busy.value || session.checking || !session.canClean) return
     const task = rows.value.find(row => row.id === id)
     if (!task || (action === 'finish' && confirming.value !== id)) return
+    if (action === 'error' && (reporting.value !== id || !validReason(reason.value))) return
     busy.value = true
     const current = version
     let next = status.value
     let message = ''
     try {
-      await operate(task, action)
-      next = action === 'accept' ? 3 : 2
-      message = task.roomNum + (action === 'accept' ? ' 房已开始清扫' : ' 房已完成清扫，房间恢复空闲')
+      await operate(task, action, reason.value)
+      next = action === 'accept' ? 3 : action === 'error' ? 5 : 2
+      const messages = { accept: '已开始清扫', finish: '已完成清扫，房间恢复空闲', error: '异常已交前台处理' }
+      message = task.roomNum + ' 房' + messages[action]
     } catch (e) {
       if (version !== current) return
       const problem = failure(e)
@@ -101,5 +110,5 @@ export function createDesk() {
     if (old && old !== id && allowed) return leave()
     load()
   }, { flush: 'sync' })
-  return { session, busy, notice, act, confirming, status, page, pageSize, total, rows, expanded, error, loading, load, show, hide, leave }
+  return { session, reporting, reason, report, busy, notice, act, confirming, status, page, pageSize, total, rows, expanded, error, loading, load, show, hide, leave }
 }

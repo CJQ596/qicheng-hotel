@@ -1,11 +1,24 @@
 <script setup lang="ts">
-import { onShow, onHide, onUnload, onPullDownRefresh } from '@dcloudio/uni-app'
+import { onLoad, onShow, onHide, onUnload, onPullDownRefresh } from '@dcloudio/uni-app'
 import { todayInShanghai } from '../utils/stay'
 import { createDesk } from './desk'
-import { labels, time, type Status } from './tasks'
+import { labels, time, validReason, type Status } from './tasks'
 
-const { session, busy, notice, act, confirming, status, page, pageSize, total, rows, expanded, error, loading, load, show, hide, leave } = createDesk()
+const {
+  session, busy, notice, act, confirming, reporting, reason, report,
+  status, page, pageSize, total, rows, expanded, error, loading, load, show, hide, leave
+} = createDesk()
 const filters: Status[] = [2, 3, 5]
+// 记录页复用任务卡片，单独入栈，只允许查询本人已完成的任务。
+onLoad(query => {
+  if (query?.view === 'history') {
+    status.value = 4
+    uni.setNavigationBarTitle({ title: '完成记录' })
+  }
+})
+function history() {
+  uni.navigateTo({ url: '/pkg-cleaner/tasks?view=history' })
+}
 onShow(show)
 onHide(hide)
 onUnload(hide)
@@ -15,29 +28,40 @@ onPullDownRefresh(async () => { await load(); uni.stopPullDownRefresh() })
 <template>
   <view v-if="session.canClean && !session.checking" class="desk">
     <view class="summary">
-      <view class="bar"><text>{{ todayInShanghai() }}　我的任务</text><button class="refresh" :disabled="busy" @tap="load()">刷新 ↻</button></view>
-      <view class="bar"><text class="heading">{{ labels[status] }}　{{ loading || error ? '—' : total }} 间</text></view>
+      <view class="bar"><text>{{ todayInShanghai() }}　{{ status === 4 ? '完成记录' : '我的任务' }}</text><button class="refresh" :disabled="busy" @tap="load()">刷新 ↻</button></view>
+      <view class="bar"><text class="heading">{{ labels[status] }}　{{ loading || error ? '—' : total }} 间</text>
+        <button v-if="status !== 4" class="history" :disabled="busy" @tap="history">完成记录 ›</button>
+      </view>
     </view>
-    <view class="tabs">
+    <view v-if="status !== 4" class="tabs">
       <button v-for="key in filters" :key="key" class="filter" :disabled="busy" :class="{ selected: status === key }" @tap="load(key, 1)">{{ labels[key] }}</button>
     </view>
     <view v-if="notice" class="feedback">{{ notice }}</view>
     <view v-if="loading" class="empty">正在获取本人任务…</view>
     <view v-else-if="error" class="empty">{{ error }}<button @tap="load()">重试</button></view>
-    <view v-else-if="!rows.length" class="empty">暂无{{ labels[status] }}任务</view>
+    <view v-else-if="!rows.length" class="empty">{{ status === 4 ? '暂无完成记录' : '暂无' + labels[status] + '任务' }}</view>
     <view v-for="task in rows" :key="task.id" class="task">
       <view class="bar details" @tap="expanded = expanded === task.id ? 0 : task.id">
         <view><text class="heading">{{ task.roomNum }}</text> 房　·　{{ task.floor }} 层</view>
         <text>{{ expanded === task.id ? '收起' : '详情' }} {{ expanded === task.id ? '−' : '＋' }}</text>
       </view>
-      <view class="stamp">派工　{{ time(task.assignTime) }}</view>
+      <view v-if="task.status === 4" class="stamp">完成　{{ time(task.finishTime) }}</view>
+      <view v-if="task.status !== 4 || expanded === task.id" class="stamp">派工　{{ time(task.assignTime) }}</view>
       <view v-if="expanded === task.id" class="stamp">
         任务 #{{ task.id }}<text v-if="task.startTime">　开始 {{ time(task.startTime) }}</text>
       </view>
       <view v-if="task.errorDesc" class="reason">异常记录　{{ task.errorDesc }}</view>
       <button v-if="task.status === 2" class="accept main" :disabled="busy" @tap="act(task.id, 'accept')">开始清扫</button>
       <template v-if="task.status === 3">
-        <view v-if="confirming === task.id">
+        <view v-if="reporting === task.id" class="report">
+          <textarea v-model="reason" :disabled="busy" maxlength="255" placeholder="请说明现场情况，勿填住客个人信息" />
+          <view class="stamp">上报后由前台处理　{{ reason.length }} / 255</view>
+          <view class="bar">
+            <button :disabled="busy" @tap="report(0)">返回</button>
+            <button class="submit main" :disabled="busy || !validReason(reason)" @tap="act(task.id, 'error')">确认上报</button>
+          </view>
+        </view>
+        <view v-else-if="confirming === task.id">
           <view class="reason">{{ task.roomNum }} 房已清扫并检查完毕？确认后前台可再次分房。</view>
           <view class="bar">
             <button :disabled="busy" @tap="confirming = 0">继续清扫</button>
@@ -45,7 +69,8 @@ onPullDownRefresh(async () => { await load(); uni.stopPullDownRefresh() })
           </view>
         </view>
         <view v-else class="bar">
-          <button class="finish main" :disabled="busy" @tap="confirming = task.id">完成清扫</button>
+          <button class="exception" :disabled="busy" @tap="report(task.id)">上报异常</button>
+          <button class="finish main" :disabled="busy" @tap="report(0); confirming = task.id">完成清扫</button>
         </view>
       </template>
     </view>
@@ -79,5 +104,8 @@ button::after { border: 0; }
 .task button { flex: 1; margin: 26rpx 0 0; }
 .main { color: white; background: #174c3e; }
 .feedback { padding: 0 8rpx 22rpx; color: #875024; line-height: 1.6; }
+.report textarea { box-sizing: border-box; width: 100%; height: 210rpx; margin: 24rpx 0 10rpx; padding: 22rpx; border-radius: 16rpx; background: #f5f6f1; }
+.task .exception { color: #874819; background: #fff3df; }
+button[disabled] { opacity: .6; }
 .return { background: transparent; margin-top: 30rpx; }
 </style>

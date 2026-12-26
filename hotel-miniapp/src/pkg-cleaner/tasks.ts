@@ -1,7 +1,7 @@
 import { useSession } from '../stores/session'
 import { request } from '../api/request'
 
-export const labels = { 2: '待开始', 3: '清扫中', 5: '异常' }
+export const labels = { 2: '待开始', 3: '清扫中', 4: '已完成', 5: '异常' }
 export type Status = keyof typeof labels
 export type Task = {
   id: number
@@ -11,6 +11,7 @@ export type Task = {
   status: Status
   assignTime: string
   startTime?: string
+  finishTime?: string
   errorDesc?: string
 }
 type Result = { total: number; records: Task[] }
@@ -30,16 +31,24 @@ export async function myTasks(status: Status, pageNum: number) {
   return result
 }
 
-export type Action = 'accept' | 'finish'
+export type Action = 'accept' | 'finish' | 'error'
 
-export function operate(task: Task, action: Action) {
+export function validReason(text: string) {
+  const length = text.trim().length
+  return length > 0 && length <= 255
+}
+
+export function operate(task: Task, action: Action, reason: string) {
   const session = useSession()
   if (!session.canClean || task.cleanerId !== session.user?.id ||
       task.status !== (action === 'accept' ? 2 : 3)) {
     throw new Error('请刷新本人任务后重试')
   }
-  return session.authorized(token => request<void>('/cleaner/task/' + action + '/' + task.id, {
-    method: 'POST', header: { Authorization: 'Bearer ' + token }
+  if (action === 'error' && !validReason(reason)) throw new Error('请填写 1 至 255 字的异常说明')
+  const path = action === 'error' ? 'error' : action + '/' + task.id
+  const data = action === 'error' ? { taskId: task.id, errorDesc: reason.trim() } : undefined
+  return session.authorized(token => request<void>('/cleaner/task/' + path, {
+    method: 'POST', data, header: { Authorization: 'Bearer ' + token }
   }, true))
 }
 
