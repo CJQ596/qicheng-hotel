@@ -1,29 +1,55 @@
 # 栖程酒店 · Qicheng Hotel
 
-栖程把一次入住拆成三份工作。住客在手机或电脑上订房，前台登记入住、退房并派工，保洁员用手机完成清扫。三个 Vue 应用独立构建，共用 Spring Boot 服务和同一套房态。
+一套单店酒店预订与运营系统。住客在微信小程序选日期、订房、查看积分，前台在 PC 办理入住和退房，保洁员用同一个小程序接收任务。前台派工后，保洁员可开始清扫、上报异常或确认完成。
 
-[三端设计与流程图](docs/portals.md) · [库存、鉴权与数据模型](docs/architecture.md) · [本地接口文档](http://127.0.0.1:8080/doc.html)
+**当前开发版在 [`develop`](https://github.com/CJQ596/qicheng-hotel/tree/develop)。** 默认分支 `main` 保留 M0 旧版。使用单店数据库前请先核对分支，避免用旧版服务连接新库。
 
-| 入口 | 主要操作 |
+[微信小程序方案](docs/miniapp-migration.md) · [支付宝沙箱](docs/alipay-sandbox.md) · [架构与数据模型](docs/architecture.md) · [Web 三端设计](docs/portals.md)
+
+| 游客查房 | 我的订单 | 会员中心 | 保洁工作台 |
+|:---:|:---:|:---:|:---:|
+| <img alt="按入住日期查房和余量" src="docs/miniapp-m1/home.png" width="190"> | <img alt="跨年两晚订单的取消与退款" src="docs/miniapp-m2b/orders.png" width="190"> | <img alt="会员积分、券包和收藏入口" src="docs/miniapp-m3/me.png" width="190"> | <img alt="保洁员本人待开始的两项任务" src="docs/miniapp-m4/tasks.png" width="190"> |
+
+## 从哪里开始
+
+| 入口 | 使用方式 |
 |---|---|
-| [用户端](http://127.0.0.1:5173/rooms) | 按日期查房，收藏、预订、积分支付、取消或模拟退款，离店评价，修改昵称、查看积分和兑换券 |
-| [管理端](http://127.0.0.1:5174/) | 查看经营概览和房量，办理入住退房，管理房型和房间，派工、处理异常、回复评价、查看会员、分配角色和查询日志 |
-| [保洁端](http://127.0.0.1:5175/tasks) | 查看本人任务，开始清扫，上报异常，确认完成，查看完成记录 |
+| [微信小程序](hotel-miniapp/src/) | 住客从「订房」「订单」「我的」进入。有 `clean:task:my` 权限的员工可从「我的 → 保洁工作台」切换身份 |
+| [PC 管理端](http://127.0.0.1:5174/) | 前台分房、登记入住退房、派工与重派。管理员管理房量、会员、评价、账号、权限和日志 |
+| [住客网页](http://127.0.0.1:5173/rooms) | 支持查房、预订、积分抵扣、评价，以及可选的电脑端支付宝沙箱付款与退款 |
+| [保洁 H5](http://127.0.0.1:5175/tasks) | 保留独立网页入口，可对照小程序核查本人任务和完成记录 |
 
-![栖程酒店用户端查房](docs/rooms.png)
+按房型逐夜扣减库存，**办理入住时才分配房号**。周五入住、周日退房，占用周五和周六两晚。退房自动生成保洁任务，清扫完成后房间恢复空闲。
 
 <details>
-<summary>查看管理端和保洁端实测截图</summary>
+<summary>查看住客网页、PC 管理端与保洁 H5 截图</summary>
 
-![管理端的经营概览与未来七天待入住订单](docs/admin.png)
+![住客网页查房](docs/rooms.png)
+
+![管理端经营概览与未来七天待入住订单](docs/admin.png)
 
 <img src="docs/cleaner.png" width="360" alt="保洁端查看 501 号房待清扫任务">
 
 </details>
 
-系统按房型和日期扣减库存，**入住时分配具体房号**。周五入住、周日退房，只占用周五和周六两晚。退房会同时生成清扫任务，保洁完成后房间才恢复空闲。
+## 开发与验收进度
 
-> 适合本地开发和演示。验证码、支付和退款均为模拟功能。优惠券支持兑换及展示，尚未接入订单核销。员工权限按功能划分。请勿对外开放演示登录或录入真实住客证件。
+微信小程序已完成 M1 至 M4 的分阶段验收。**M5 跨角色全流程验收待做**，还需按同一订单核对两晚预订、退房派工、房态恢复、积分和评价，并分别记录弱网、权限和真机结果。
+
+| 阶段与记录 | 已验证的场景 |
+|---|---|
+| [M1 游客查房](docs/miniapp-m1/README.md) · [视频](docs/miniapp-m1/demo.mp4) | 无需登录查房、跨月跨年、余量、价格排序与断网重试 |
+| [M2a 本机登录](docs/miniapp-m2a/README.md) · [视频](docs/miniapp-m2a/demo.mp4) | 登录回跳、会话恢复、续期、退出与换号 |
+| [M2b 预订与订单](docs/miniapp-m2b/README.md) | 逐夜库存、并发抢房、模拟支付、取消、退款和 PC 同单核对 |
+| [M3 会员与评价](docs/miniapp-m3/README.md) | 昵称、积分与成长值、兑换与券包、积分抵扣、收藏、退房后本人评价 |
+| [M4 保洁工作台](docs/miniapp-m4/README.md) | 本人任务、开始与完成、异常重派、撤权、历史记录和房态恢复 |
+| [电脑端支付宝沙箱](docs/alipay-sandbox.md) | 沙箱买家账号付款 298 元，后端验签入账，全额退款查询成功，两端订单、库存与积分核对通过 |
+
+### 支付方式
+
+- **微信小程序**沿用模拟支付和退款。住客网页默认也使用模拟支付，支持每 100 积分抵 1 元。优惠券可兑换和展示，尚未接入核销。
+- **住客网页**可按[沙箱配置与启动步骤](docs/alipay-sandbox.md)启用支付宝电脑网站支付。打开沙箱收银台后，该订单锁定沙箱渠道，不能再用模拟支付或积分抵扣。付款后返回订单页查结果，入住前可申请原路全额退款。已验证电脑账号付款和二维码展示，未实测手机扫码付款。
+- **演示环境会写入数据。** 模拟支付也会改变订单、房量和积分。写入联调请使用数据库副本和独立 Redis 实例，核对所有客户端指向同一个隔离后端。请勿清空共享 Redis、公开演示登录或录入真实证件。正式微信登录、生产收款和正式发布尚未接入。
 
 ## 本地运行
 
@@ -34,7 +60,7 @@
 | MySQL | `localhost:3306` | 数据库 `hotel_db_v2`，本地账号 `root` |
 | Redis | `localhost:6379` | V2 使用独立逻辑库 2 |
 | 后端 | `127.0.0.1:8080` | Spring Boot 3、MyBatis-Plus、JWT |
-| 三个前端 | `127.0.0.1:5173 / 5174 / 5175` | Vue 3、TypeScript、Vite、Pinia、Element Plus |
+| 三个 Web 站点 | `127.0.0.1:5173 / 5174 / 5175` | Vue 3、TypeScript、Vite、Pinia、Element Plus |
 
 ### 1. 准备数据库
 
@@ -62,20 +88,37 @@ mysql --default-character-set=utf8mb4 -h localhost -u root -p hotel_db_v2 -e "so
 
 ### 2. 启动后端
 
-```powershell
-./scripts/setup-local.ps1
-mvn -pl hotel-server spring-boot:run
-```
-
-[配置脚本](scripts/setup-local.ps1)首次运行时提示输入 MySQL 密码，并生成 `hotel-server/config/application-local.yml`。已有该文件时会保留原配置。需要手动配置时可参考[配置模板](hotel-server/src/main/resources/application-local.example.yml)。请保管好密钥，不要将本机配置提交到 Git。
+先在根目录运行 `./scripts/setup-local.ps1`。[配置脚本](scripts/setup-local.ps1)首次运行时提示输入 MySQL 密码，并生成 `hotel-server/config/application-local.yml`。已有该文件时会保留原配置。需要手动配置时可参考[配置模板](hotel-server/src/main/resources/application-local.example.yml)。请保管好密钥，不要将本机配置提交到 Git。
 
 启动前核对私有配置的 JDBC 库名、Redis 逻辑库和任务开关。首次生成的本地配置使用 `hotel_db_v2` 和 Redis 2。无覆盖项时公共配置仍默认使用旧库 `hotel_ai_v2` 和 Redis 0，V2 必须显式配置目标库。酒店公开资料由 `hotel.info` 提供，名称、地址和电话可用 `HOTEL_NAME`、`HOTEL_ADDRESS`、`HOTEL_PHONE` 覆盖。
 
-**接入历史库前先检查定时任务。** 本地模板关闭任务。开启后每分钟扫描一次，自动取消超过 30 分钟的待支付订单并归还库存。暂停期间超时订单仍占库存，无法继续支付。核对环境后可通过 `APP_JOBS_ENABLED` 设置开关，重启后端生效。
+**接入历史库前先检查定时任务。** 本地模板关闭任务。开启后每分钟扫描一次，自动取消超过 30 分钟的普通待支付订单并归还库存。暂停期间超时订单仍占库存，无法继续支付。核对环境后可通过 `APP_JOBS_ENABLED` 设置开关，重启后端生效。沙箱启用后有独立的对账任务，即使普通任务关闭也会运行。
 
-启动成功后可打开 [Knife4j](http://127.0.0.1:8080/doc.html) 或查看[完整 OpenAPI 定义](http://127.0.0.1:8080/v3/api-docs)。
+核对配置后启动服务。
 
-### 3. 启动三个前端
+```powershell
+$env:SPRING_PROFILES_ACTIVE = 'local'
+mvn.cmd -pl hotel-server spring-boot:run
+```
+
+打开[酒店资料](http://127.0.0.1:8080/user/hotel)确认服务返回 `code=200`。接口可查阅 [Knife4j](http://127.0.0.1:8080/doc.html) 和 [OpenAPI](http://127.0.0.1:8080/v3/api-docs)。
+
+### 3. 运行微信小程序
+
+小程序使用 uni-app、Vue 3、TypeScript 和 Pinia，独立维护依赖与锁文件。在新的 PowerShell 终端从仓库根目录执行以下命令。首次安装或锁文件变化时运行 `npm.cmd ci`。
+
+```powershell
+Set-Location hotel-miniapp
+npm.cmd ci
+npm.cmd run dev:mp-weixin
+```
+
+1. 等待编译完成，保持终端运行。微信开发者工具导入 **`hotel-miniapp/dist/dev/mp-weixin`**，目录内应有 `app.json`。
+2. 使用自己的小程序测试号，选择「不使用云服务」。要在重新编译后沿用测试号，可将已配置的产物 `project.config.json` 复制到 `hotel-miniapp/src/project.wx.json` 后重启编译。该文件受 Git 忽略。
+3. 模拟器默认直连 `http://127.0.0.1:8080`。需要切换后端时，参考[环境示例](hotel-miniapp/.env.example)设置 `hotel-miniapp/.env.development.local` 中的 `VITE_API_BASE_URL` 并重启编译。仅在本机模拟器调试时按需关闭域名校验。
+4. 先用游客身份查房。演示登录只在开发构建访问本机回环地址时开放。真机无法通过手机的 `127.0.0.1` 访问电脑，需另行准备可达的 HTTPS 测试服务和合法域名。
+
+### 4. 启动 PC 管理端及 Web 对照端
 
 在仓库根目录执行一次 `npm.cmd ci`。如遇镜像问题，可用 `npm.cmd ci --replace-registry-host=always --registry=https://registry.npmjs.org/`。运行 `npm.cmd run dev:all` 可在同一终端启动三个站点。需要单独调试时，按下表只启动对应站点。
 
@@ -87,7 +130,7 @@ mvn -pl hotel-server spring-boot:run
 
 ## 本地演示
 
-新库不预置管理员。用不同的虚构手机号分别登录一次用户端，生成住客、管理员和保洁员账号。验证码以本机 `app.auth.demo-code` 为准，模板默认 `123456`。首次授权由数据库管理员在演示库执行下面的 SQL，先替换管理员手机号。
+新库不预置管理员。用不同的虚构手机号分别登录一次用户端，生成住客、管理员和保洁员账号。验证码以本机 `app.auth.demo-code` 为准，仅用于本机演示。首次授权由数据库管理员在演示库执行下面的 SQL，先替换管理员手机号。
 
 ```sql
 INSERT INTO user_role (user_id, role_id)
@@ -97,24 +140,26 @@ WHERE u.phone = '替换为已注册的管理员手机号' AND u.is_deleted = 0
   AND NOT EXISTS (SELECT 1 FROM user_role ur WHERE ur.user_id = u.id AND ur.role_id = r.id);
 ```
 
-1. 管理员在管理端进入「账号管理」，查找另一个账号并分配「保洁人员」。按需为其他账号分配「前台操作员」。员工角色变更后重新登录刷新菜单。
-2. 住客在房型详情选择「今天 1 晚」，提交预订，打开「我的订单」支付。仅待支付订单可取消，未入住的模拟支付单可退款。已用掉赠分且余额不足时需要人工处理。
-3. 前台在「前台订单」中用虚构资料办理入住。
-4. 退房后在「保洁调度」按楼层和房号找到新任务并派工。住客可发布评价。
-5. 保洁员在「我的工作」刷新任务、开始清扫。遇到问题可上报异常，管理员核实后重派。清扫完成后在「实时房态」确认房间恢复空闲。
+1. 管理员在「账号管理」给员工分配「保洁人员」角色。角色变更后重新登录，确认「我的」出现保洁工作台入口。
+2. 住客在微信选择日期，下单并模拟支付。记下订单号，便于前台查找。若要测试退款，另建订单并在入住前申请，已花掉赠分且余额不足时需要人工处理。
+3. 前台在 PC「前台订单」找到同一笔订单，用虚构资料办理入住并记录房号。
+4. 办理退房后，前台在「保洁调度」找到该房间的新任务并派工。住客可对已完成的本人订单发布评价。
+5. 员工在微信「保洁工作台」刷新任务并开始清扫。遇到问题可上报异常，由前台核实后重派。清扫完成后在 PC「实时房态」确认房间恢复空闲。
 
 ## 测试与构建
 
-以下命令均在仓库根目录执行。
+| 工作目录 | 目标 | 命令 |
+|---|---|---|
+| 根目录 | 后端日期、沙箱验签与订单状态单测 | `mvn.cmd -pl hotel-server test` |
+| 根目录 | Docker 容器集成测试与打包 | `mvn.cmd -pl hotel-server package '-Dtest=*Test,*IT'` |
+| 根目录 | 三个 Web 站点类型检查与构建 | `npm.cmd run build` |
+| `hotel-miniapp` | 小程序单测 | `npm.cmd test -- --no-file-parallelism` |
+| `hotel-miniapp` | 类型检查 | `npm.cmd run type-check` |
+| `hotel-miniapp` | 微信发布构建 | `npm.cmd run build:mp-weixin` |
 
-| 目标 | 命令 |
-|---|---|
-| 日期规则单元测试 | `mvn test` |
-| 本地 MySQL 与 Redis 集成测试 | `./scripts/test-local.ps1` |
-| 使用 Docker 运行全部后端测试并打包 | `mvn -pl hotel-server package '-Dtest=*Test,*IT'` |
-| 前端类型检查与生产构建 | `npm.cmd run build` |
+没有 Docker 时，可用[本地测试脚本](scripts/test-local.ps1)。先在单独终端设置 `HOTEL_TEST_REDIS_PORT` 指向**独立测试实例**，核对端口后再执行 `./scripts/test-local.ps1`。集成测试使用逻辑库 15，端口默认 6379，请避开共享实例。脚本需要 MySQL 临时建库权限，结束时删除当次创建的随机测试库。
 
-[本地测试脚本](scripts/test-local.ps1)需要 MySQL 临时建库权限和专用 Redis 逻辑库 15。脚本创建随机命名的测试库，结束时仅删除当次创建的库。可通过 `HOTEL_TEST_REDIS_PORT` 指向独立测试实例，默认端口 6379。
+小程序发布产物在 `hotel-miniapp/dist/build/mp-weixin`，构建通过不代表真机验收或发布完成。
 
 后端 JAR 输出到 `hotel-server/target/`，运行时从 `hotel-server/` 目录启动以加载外部配置。前端产物分别位于三个站点的 `dist/` 目录。开发服务器将 `/gateway` 转发到后端并去掉此前缀，可用 `HOTEL_API` 修改转发目标。部署时配置等效代理或在构建前设置 `VITE_API_BASE_URL`，并让页面路由回退到 `index.html`。
 
@@ -122,10 +167,11 @@ WHERE u.phone = '替换为已注册的管理员手机号' AND u.is_deleted = 0
 
 | 入口 | 内容 |
 |---|---|
+| [微信小程序](hotel-miniapp/src/) | 订房、订单、我的与预订、会员、保洁分包 |
 | [用户端](hotel-web/src/) · [管理端](hotel-admin/src/) · [保洁端](hotel-cleaner/src/) | 各站点页面和路由 |
-| [共享前端](packages/shared/src/) | 请求、登录、状态和类型 |
+| [Web 共享代码](packages/shared/src/) | Web 三端的请求、登录、状态和类型 |
 | [三端设计](docs/portals.md) | 项目目录、依赖、权限、任务流程与验收 |
 | [hotel-server/src](hotel-server/src/) | 后端业务、配置与自动化测试 |
 | [开发指南](docs/architecture.md) | 架构、ER 图、状态机、交易流程、业务错误码和升级说明 |
-| [接口契约](docs/openapi.yaml) | 37 条核心接口路径，完整接口见运行中服务的 /v3/api-docs |
+| [接口契约](docs/openapi.yaml) | 核心接口摘录，完整接口以对应配置启动后的 `/v3/api-docs` 为准 |
 | [初始化 SQL](docs/hotel_db.sql) · [只读对账 SQL](docs/check-inventory.sql) | 空库建表、演示数据和库存核对 |
