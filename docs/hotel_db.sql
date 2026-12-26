@@ -188,7 +188,7 @@ CREATE TABLE `role_permission` (
 -- 10. 房间订单
 --
 --  order_status: 1待支付 2已支付待确认 3已确认 4入住中 5已完成 6已取消 7已退款
---  pay_status:   0未支付 1已支付 2已退款
+--  pay_status:   0未支付 1已支付 2已退款 3退款处理中
 --  room_id 在入住时分配，下单阶段可为空。
 --  一间房的状态变化由入住/退房驱动，不由下单驱动。
 -- ============================================================================
@@ -205,7 +205,7 @@ CREATE TABLE `room_order` (
   `total_price`  decimal(10,2) NOT NULL COMMENT '原价',
   `pay_price`    decimal(10,2) DEFAULT NULL COMMENT '实付',
   `order_status` tinyint       NOT NULL DEFAULT 1 COMMENT '1待支付 2已支付待确认 3已确认 4入住中 5已完成 6已取消 7已退款',
-  `pay_status`   tinyint       NOT NULL DEFAULT 0 COMMENT '0未支付 1已支付 2已退款',
+  `pay_status`   tinyint       NOT NULL DEFAULT 0 COMMENT '0未支付 1已支付 2已退款 3退款处理中',
   `pay_time`     datetime      DEFAULT NULL,
   `cancel_time`  datetime      DEFAULT NULL,
   `create_time`  datetime      NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -251,9 +251,9 @@ CREATE TABLE `order_room_hold` (
 -- 12. 支付流水
 --
 --  允许一个订单多条记录（支付失败重试、部分退款）。
---  status: 0未支付 1已支付 2已退款（注意不是"1待支付"）
+--  status: 0未支付 1已支付 2已退款 3退款处理中
 --  points_used 存积分数，不是金额。
---  transaction_id 唯一，作为支付回调幂等键。
+--  transaction_id 唯一。支付宝沙箱待支付时记录商户单号，到账后记录支付宝交易号。
 -- ============================================================================
 CREATE TABLE `payment` (
   `id`             bigint        NOT NULL AUTO_INCREMENT,
@@ -262,9 +262,9 @@ CREATE TABLE `payment` (
   `order_amount`   decimal(10,2) NOT NULL COMMENT '订单原金额',
   `pay_amount`     decimal(10,2) NOT NULL COMMENT '实付金额',
   `points_used`    int           NOT NULL DEFAULT 0 COMMENT '抵扣积分数（非金额）',
-  `pay_type`       varchar(20)   NOT NULL DEFAULT 'SIMULATION' COMMENT 'SIMULATION/ALIPAY/WECHAT',
+  `pay_type`       varchar(20)   NOT NULL DEFAULT 'SIMULATION' COMMENT 'SIMULATION/ALIPAY_SANDBOX/ALIPAY/WECHAT',
   `transaction_id` varchar(100)  DEFAULT NULL COMMENT '第三方流水号（幂等键）',
-  `status`         tinyint       NOT NULL DEFAULT 0 COMMENT '0未支付 1已支付 2已退款',
+  `status`         tinyint       NOT NULL DEFAULT 0 COMMENT '0未支付 1已支付 2已退款 3退款处理中',
   `pay_time`       datetime      DEFAULT NULL,
   `refund_time`    datetime      DEFAULT NULL,
   `create_time`    datetime      NOT NULL DEFAULT CURRENT_TIMESTAMP,

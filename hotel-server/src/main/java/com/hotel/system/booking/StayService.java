@@ -10,6 +10,7 @@ import com.hotel.system.entity.RoomOrder;
 import com.hotel.system.enums.CustomerCheckInStatus;
 import com.hotel.system.enums.OrderStatusEnum;
 import com.hotel.system.enums.RoomStatusEnum;
+import com.hotel.system.enums.PayStatusEnum;
 import com.hotel.system.mapper.RoomOrderMapper;
 import com.hotel.system.service.HotelCustomerService;
 import com.hotel.system.service.RoomService;
@@ -54,7 +55,7 @@ public class StayService {
         }
 
         RoomOrder order = locked(id);
-        if (com.hotel.system.enums.PayStatusEnum.REFUNDING.getCode().equals(order.getPayStatus())) {
+        if (PayStatusEnum.REFUNDING.getCode().equals(order.getPayStatus())) {
             throw new BusinessException(409, "订单退款处理中，不能入住");
         }
         if (!OrderStatusEnum.PAID_CONFIRM.getCode().equals(order.getOrderStatus())

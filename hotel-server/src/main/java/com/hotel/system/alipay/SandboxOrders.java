@@ -49,8 +49,7 @@ public class SandboxOrders {
         RoomOrder order = orders.selectOne(Wrappers.<RoomOrder>lambdaQuery().eq(RoomOrder::getId, id)
                 .eq(RoomOrder::getUserId, user).last("FOR UPDATE"));
         if (order == null) throw new BusinessException(404, "订单不存在");
-        Payment payment = payments.lambdaQuery().eq(Payment::getOrderNo, order.getOrderNo())
-                .orderByDesc(Payment::getId).last("LIMIT 1 FOR UPDATE").one();
+        Payment payment = payments.latestForUpdate(order.getOrderNo());
         if (payment == null || !user.equals(payment.getUserId()) || !payment.getStatus().equals(order.getPayStatus())
                 || (!CHANNEL.equals(payment.getPayType()) && !(allowSimulation && "SIMULATION".equals(payment.getPayType())))
                 || payment.getPointsUsed() != 0 || payment.getPayAmount().compareTo(order.getPayPrice()) != 0) {
@@ -119,12 +118,14 @@ public class SandboxOrders {
             return;
         }
         if (!snapshot.waiting()) return;
+        // 按请求发出前的时间判断，给网关建单与状态传播留出余量。
+        boolean pastGrace = LocalDateTime.now(StayDates.ZONE).isAfter(snapshot.order.getCreateTime().plusMinutes(31));
         var trade = gateway.query(reference, payment.getPayAmount());
         switch (trade.state()) {
             case MISSING -> {
                 // 表单可能仍在浏览器中，支付宝尚未建单时不能提前释放房量。
-                if (!snapshot.expired()) {
-                    if (cancel) throw new BusinessException(409, "收银台尚未建单，请打开收银台后重试或等待超时");
+                if (!pastGrace) {
+                    if (cancel) throw new BusinessException(409, "支付宝尚未建单，暂不能取消。请关闭收银台，付款时限结束后系统将自动核实并释放房量。");
                     return;
                 }
             }

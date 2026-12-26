@@ -63,7 +63,9 @@ public class SandboxGateway {
 
     Trade query(String number, BigDecimal amount) {
         JsonNode body = execute("alipay.trade.query", Map.of("out_trade_no", number));
-        if ("ACQ.TRADE_NOT_EXIST".equals(body.path("sub_code").asText())) return new Trade(State.MISSING, null);
+        if ("40004".equals(body.path("code").asText()) && "ACQ.TRADE_NOT_EXIST".equals(body.path("sub_code").asText())) {
+            return new Trade(State.MISSING, null);
+        }
         require(success(body) && number.equals(body.path("out_trade_no").asText()) && matches(body, "total_amount", amount));
         String trade = body.path("trade_no").asText("");
         require(!trade.isBlank());

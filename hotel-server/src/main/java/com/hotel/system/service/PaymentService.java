@@ -12,6 +12,12 @@ public interface PaymentService extends IService<Payment> {
 
     Payment getByOrderNo(String orderNo);
 
+    /** 调用方须先在同一事务中锁定或更新订单行。 */
+    default Payment latestForUpdate(String orderNo) {
+        return lambdaQuery().eq(Payment::getOrderNo, orderNo)
+                .orderByDesc(Payment::getId).last("LIMIT 1 FOR UPDATE").one();
+    }
+
     void markPaid(String orderNo, String transactionId);
 
     void markRefunded(String orderNo);

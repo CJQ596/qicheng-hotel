@@ -116,8 +116,7 @@ public class RoomOrderServiceImpl
 
     // 在订单行更新后做当前读，避免并发打开收银台时读到旧的 SIMULATION 快照。
     private void requireSimulation(RoomOrder order) {
-        Payment payment = paymentService.lambdaQuery().eq(Payment::getOrderNo, order.getOrderNo())
-                .orderByDesc(Payment::getId).last("LIMIT 1 FOR UPDATE").one();
+        Payment payment = paymentService.latestForUpdate(order.getOrderNo());
         if (payment == null || !"SIMULATION".equals(payment.getPayType())) {
             throw new BusinessException(409, "请在住客网页核实支付宝沙箱交易");
         }
