@@ -1,6 +1,6 @@
 # 栖程酒店 V2 微信小程序开发方案
 
-**当前进度**　M0、单店重构、[M1 游客查房](miniapp-m1/README.md)、[M2a 本机演示登录与会话](miniapp-m2a/README.md) 和 [M2b 预订与订单](miniapp-m2b/README.md) 已完成。M3 至 M5 尚待实施，正式微信登录和真实支付不在当前范围。
+**当前进度**　M0、单店重构、[M1 游客查房](miniapp-m1/README.md)、[M2a 本机演示登录与会话](miniapp-m2a/README.md)、[M2b 预订与订单](miniapp-m2b/README.md) 和 [M3 会员与评价](miniapp-m3/README.md) 已完成。M4 和 M5 尚待实施，正式微信登录和真实支付不在当前范围。
 
 **目标演示**　住客在微信选两晚、预订并模拟支付，前台在 PC 办理入住、退房和派工，保洁员在同一小程序接单、完成清扫，前台看到客房恢复空闲。住客可查看已完成订单并评价。
 
@@ -73,7 +73,7 @@ hotel-ai-v2/
         │   ├── orders/index.vue      我的订单
         │   └── me/index.vue          个人中心与工作台入口
         ├── pkg-booking/              room-detail、confirm、order-detail
-        ├── pkg-member/               profile、points、coupons、favorites、review
+        ├── pkg-member/               profile、points、wallet、favorites、review
         ├── pkg-cleaner/              tasks、report、history 和保洁专用接口、组件
         ├── api/                      request、hotel、rooms、auth、orders
         ├── types/                    接口入参、返回值、分页、业务状态
