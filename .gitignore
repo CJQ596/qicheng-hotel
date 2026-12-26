@@ -40,3 +40,4 @@ Thumbs.db
 *.pfx
 *.jks
 /backups/
+/deploy/.private/

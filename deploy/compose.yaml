@@ -1,0 +1,71 @@
+name: qicheng-vm
+
+x-logging: &logging
+  driver: local
+  options:
+    max-size: 10m
+    max-file: "3"
+
+services:
+  mysql:
+    image: mysql:8.0.46@sha256:7dcddc01f13bab2f15cde676d44d01f61fc9f99fe7785e86196dfc07d358ae2b
+    restart: unless-stopped
+    logging: *logging
+    environment:
+      TZ: Asia/Shanghai
+      MYSQL_ROOT_HOST: localhost
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Run prepare.sh first}
+      MYSQL_DATABASE: qicheng_demo
+      MYSQL_USER: qicheng
+      MYSQL_PASSWORD: ${DB_PASSWORD:?Run prepare.sh first}
+    command: ["--character-set-server=utf8mb4", "--default-time-zone=+08:00", "--innodb-buffer-pool-size=128M"]
+    volumes:
+      - mysql-data:/var/lib/mysql
+      - type: bind
+        source: ../docs/sql/init.sql
+        target: /docker-entrypoint-initdb.d/01-init.sql
+        read_only: true
+        bind:
+          create_host_path: false
+    networks: [data]
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          MYSQL_PWD="$$MYSQL_PASSWORD" mysql -h127.0.0.1 -u"$$MYSQL_USER" -NBe
+          "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE()"
+          "$$MYSQL_DATABASE" | grep -qx 26
+      interval: 5s
+      timeout: 5s
+      retries: 18
+      start_period: 45s
+
+  redis:
+    image: redis:7.4-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
+    restart: unless-stopped
+    logging: *logging
+    command: ["redis-server", "--aclfile", "/etc/redis-users.acl", "--appendonly", "yes"]
+    environment:
+      REDISCLI_AUTH: ${REDIS_PASSWORD:?Run prepare.sh first}
+    volumes:
+      - redis-data:/data
+      - type: bind
+        source: .private/users.acl
+        target: /etc/redis-users.acl
+        read_only: true
+        bind:
+          create_host_path: false
+    networks: [data]
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli -n 2 ping | grep -qx PONG"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+networks:
+  data:
+    internal: true
+
+volumes:
+  mysql-data:
+  redis-data:
