@@ -1,6 +1,8 @@
-# Ubuntu 虚拟机数据服务
+# Ubuntu 虚拟机隔离部署
 
-从仓库根目录进入 `deploy`。精简传输时须同时保留上一级的 `docs/sql/init.sql` 和 `docs/check-inventory.sql`。主机需要 Docker Engine、Compose v2 和 Python 3。
+从仓库根目录进入 `deploy`。精简传输时须同时保留上一级的 `docs/sql/init.sql` 和 `docs/check-inventory.sql`。主机需要 Docker Engine、Compose v2 和 Python 3。仅供虚拟机演示，启用模拟登录与模拟支付，关闭普通定时任务和支付宝沙箱。禁止将演示登录暴露到公网。
+
+## 数据服务
 
 ```sh
 cd deploy
@@ -9,8 +11,22 @@ sudo docker compose up -d --wait --wait-timeout 180 mysql redis
 sh check-data.sh
 ```
 
-以普通用户执行准备脚本。它首次生成本机专用的 `.env` 和 `.private/users.acl`，以后复用原值。两者均由 Git 忽略，请与持久化数据一起妥善保管。检查配置用 `docker compose config --quiet`，完整展开的配置含密码，不要截图或提交。
+以普通用户执行准备脚本。它首次生成本机专用的 `.env`、`.private/users.acl` 和 `.private/server.env`，以后复用原值。后端密钥、演示验证码和数据库密码均由 Git 忽略，请与持久化数据一起妥善保管。检查配置用 `docker compose config --quiet`，完整展开的配置含密码，不要截图或提交。
 
 项目名为 `qicheng-vm`。MySQL 和 Redis 只接入内部网络 `data`，均不发布宿主机端口。后端容器将通过 `mysql:3306/qicheng_demo` 和 `redis:6379` 的逻辑库 2 访问，用独立账号和凭据。虚拟机不读取 Windows 日常库或真实业务文件。
 
 首次启动时 MySQL 空数据卷会导入初始化 SQL。检查脚本验证表和外键数量、任务版本、人员管理权限、库存及 Redis 认证。已有数据卷不会自动重跑初始化。若健康检查失败，先查看 `sudo docker compose ps -a` 和本机日志，避免删除卷或重复导入。停止服务用 `sudo docker compose stop`，恢复用上面的启动命令。禁止将带删除卷选项的命令当作重启。
+
+## Spring Boot 后端
+
+在构建机的干净源码目录运行 `mvn -pl hotel-server package`。将生成的可执行 JAR 上传为虚拟机上的 `deploy/server.jar`，不上传本地配置。核对两端 SHA-256，确认文件归部署用户所有，数据服务健康后在虚拟机的 deploy 目录执行以下命令。
+
+```sh
+sh prepare.sh
+sudo docker compose up -d --no-deps --wait --wait-timeout 180 server
+python3 check-server.py
+```
+
+后端容器使用 Java 17，按部署用户的 UID 和 GID 运行。上传文件持久化到 `deploy/uploads/`。容器内监听 8080，仅映射到虚拟机回环地址 18080。Windows 访问时可用 SSH 将本地空闲端口转发到虚拟机的 `127.0.0.1:18080`。
+
+默认检查酒店和房型查询，适用于已初始化的演示库。另执行 `python3 check-server.py --session` 会创建或复用一个虚构住客，测试登录、刷新和退出，保留住客账号，不产生订单。更换 JAR 后在启动命令中添加 `--force-recreate`，仅重建 server。保留上版 JAR 便于在库结构兼容时回退。

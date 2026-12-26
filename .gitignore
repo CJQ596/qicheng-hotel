@@ -41,3 +41,4 @@ Thumbs.db
 *.jks
 /backups/
 /deploy/.private/
+/deploy/server.jar

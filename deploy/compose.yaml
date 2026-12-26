@@ -7,6 +7,63 @@ x-logging: &logging
     max-file: "3"
 
 services:
+  server:
+    image: eclipse-temurin:17-jre-jammy@sha256:5a08413e590b6e5a47435cd77447bd965c76317a627dcc9b8239a43db5bde096
+    restart: unless-stopped
+    logging: *logging
+    user: "${VM_UID:-1000}:${VM_GID:-1000}"
+    working_dir: /app
+    entrypoint: ["java", "-Xms96m", "-Xmx384m", "-Duser.timezone=Asia/Shanghai", "-jar", "/app/server.jar"]
+    mem_limit: 768m
+    security_opt: ["no-new-privileges:true"]
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    env_file: .private/server.env
+    environment:
+      SPRING_PROFILES_ACTIVE: vm
+      SPRING_OUTPUT_ANSI_ENABLED: NEVER
+      MYBATIS_PLUS_CONFIGURATION_LOG_IMPL: org.apache.ibatis.logging.nologging.NoLoggingImpl
+      DB_URL: "jdbc:mysql://mysql:3306/qicheng_demo?useUnicode=true&characterEncoding=UTF-8&serverTimezone=Asia/Shanghai&sslMode=REQUIRED"
+      DB_USERNAME: qicheng
+      DB_PASSWORD: ${DB_PASSWORD:?Run prepare.sh first}
+      REDIS_HOST: redis
+      REDIS_DATABASE: "2"
+      SPRING_DATA_REDIS_PASSWORD: ${REDIS_PASSWORD:?Run prepare.sh first}
+      APP_JOBS_ENABLED: "false"
+      APP_DEMO_ENABLED: "true"
+      FILE_STORAGE_LOCAL_PATH: /app/uploads
+    volumes:
+      - type: bind
+        source: ./server.jar
+        target: /app/server.jar
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./uploads
+        target: /app/uploads
+        bind:
+          create_host_path: false
+    networks: [data, web]
+    ports:
+      - "127.0.0.1:18080:8080"
+    healthcheck:
+      test:
+        - CMD
+        - /bin/bash
+        - -ec
+        - |
+          exec 3<>/dev/tcp/127.0.0.1/8080
+          printf 'GET /user/hotel HTTP/1.0\r\nHost: localhost\r\n\r\n' >&3
+          grep -q '"code":200' <&3
+      start_period: 60s
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
   mysql:
     image: mysql:8.0.46@sha256:7dcddc01f13bab2f15cde676d44d01f61fc9f99fe7785e86196dfc07d358ae2b
     restart: unless-stopped
@@ -63,6 +120,7 @@ services:
       retries: 10
 
 networks:
+  web: {}
   data:
     internal: true
 
