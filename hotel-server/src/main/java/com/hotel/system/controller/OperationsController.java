@@ -2,13 +2,10 @@ package com.hotel.system.controller;
 
 import com.hotel.system.annotation.RequiresPerm;
 import com.hotel.system.common.R;
-import com.hotel.system.booking.StayDates;
-import com.hotel.system.service.CleanerDirectory;
+import com.hotel.system.service.OperationsService;
 import lombok.RequiredArgsConstructor;
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.web.bind.annotation.*;
 
-import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 
@@ -17,80 +14,41 @@ import java.util.Map;
 @RequestMapping("/admin/operations")
 @RequiredArgsConstructor
 public class OperationsController {
-    private final JdbcTemplate db;
-    private final CleanerDirectory directory;
+    private final OperationsService operations;
 
     @GetMapping("/overview")
     @RequiresPerm("order:manage")
     public R<Map<String, Object>> overview() {
-        LocalDate today = LocalDate.now(StayDates.ZONE);
-        var metrics = db.queryForMap("""
-            SELECT COUNT(CASE WHEN order_status IN (2,3) AND check_in=? THEN 1 END) arrivals,
-                   COUNT(CASE WHEN order_status=4 THEN 1 END) staying,
-                   COUNT(CASE WHEN order_status=4 AND check_out=? THEN 1 END) departures,
-                   COALESCE(SUM(CASE WHEN pay_status=1 AND pay_time>=? AND pay_time<? THEN pay_price ELSE 0 END),0) revenue
-            FROM room_order
-            """, today, today, today, today.plusDays(1));
-        metrics.put("trend", db.queryForList("""
-            SELECT check_in AS day, COUNT(*) AS amount FROM room_order
-            WHERE check_in>=? AND check_in<? AND order_status IN (2,3)
-            GROUP BY check_in ORDER BY check_in
-            """, today, today.plusDays(7)));
-        return R.success(metrics);
+        return R.success(operations.overview());
     }
 
     @GetMapping("/typeOptions")
     @RequiresPerm("room:manage")
     public R<List<Map<String, Object>>> typeOptions() {
-        return R.success(db.queryForList("""
-            SELECT t.id,t.type_name label
-            FROM room_type t WHERE t.is_deleted=0
-            """));
+        return R.success(operations.typeOptions());
     }
 
     @GetMapping("/rooms")
     @RequiresPerm("room:manage")
     public R<List<Map<String, Object>>> rooms() {
-        return R.success(db.queryForList("""
-            SELECT r.id,r.room_type_id roomTypeId,t.type_name typeName,
-                   r.room_num roomNum,r.floor,r.status
-            FROM room r JOIN room_type t ON t.id=r.room_type_id
-            WHERE r.is_deleted=0 ORDER BY r.floor,r.room_num
-            """));
+        return R.success(operations.rooms());
     }
 
     @GetMapping("/dispatch")
     @RequiresPerm("clean:task:manage")
     public R<Map<String, Object>> dispatch() {
-        var rooms = db.queryForList("""
-            SELECT r.id,CONCAT(r.floor,' 层 · ',r.room_num) label FROM room r
-            WHERE r.is_deleted=0 AND r.status IN (1,3)
-              AND NOT EXISTS (SELECT 1 FROM clean_task c WHERE c.room_id=r.id AND c.status<>4)
-            ORDER BY r.room_num
-            """);
-        return R.success(Map.of("rooms", rooms, "staff", directory.list()));
+        return R.success(operations.dispatch());
     }
 
     @GetMapping("/members")
     @RequiresPerm("system:points:manage")
     public R<List<Map<String, Object>>> members() {
-        return R.success(db.queryForList("""
-            SELECT u.id,u.username,l.level_name levelName,m.points,m.total_points totalPoints,
-                (SELECT COUNT(*) FROM coupon c WHERE c.user_id=u.id AND c.status=1 AND c.expire_time>NOW()) coupons
-            FROM user_member m JOIN user u ON m.user_id=u.id JOIN member_level l ON m.level_id=l.id
-            WHERE u.is_deleted=0 ORDER BY m.update_time DESC LIMIT 200
-            """));
+        return R.success(operations.members());
     }
 
     @GetMapping("/accounts")
     @RequiresPerm("system:user:manage")
     public R<List<Map<String, Object>>> accounts(@RequestParam(defaultValue="") String search) {
-        return R.success(db.queryForList("""
-            SELECT u.id,u.username,CONCAT(LEFT(u.phone,3),'****',RIGHT(u.phone,4)) phone,u.status,
-                   GROUP_CONCAT(r.role_name ORDER BY r.id SEPARATOR ' / ') roles
-            FROM user u LEFT JOIN user_role ur ON ur.user_id=u.id LEFT JOIN role r ON r.id=ur.role_id
-            WHERE u.is_deleted=0 AND (u.phone=? OR u.username LIKE CONCAT('%',?,'%') OR ?='')
-            GROUP BY u.id ORDER BY u.id DESC LIMIT 100
-            """,search,search,search));
+        return R.success(operations.accounts(search));
     }
 }

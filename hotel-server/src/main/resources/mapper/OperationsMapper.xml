@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.hotel.system.mapper.OperationsMapper">
+
+    <select id="overview" resultType="map">
+        SELECT COUNT(CASE WHEN order_status IN (2,3) AND check_in=#{arrival} THEN 1 END) arrivals,
+               COUNT(CASE WHEN order_status=4 THEN 1 END) staying,
+               COUNT(CASE WHEN order_status=4 AND check_out=#{departure} THEN 1 END) departures,
+               COALESCE(SUM(CASE WHEN pay_status=1 AND pay_time&gt;=#{start} AND pay_time&lt;#{end} THEN pay_price ELSE 0 END),0) revenue
+        FROM room_order
+    </select>
+
+    <select id="trend" resultType="map">
+        SELECT check_in AS day, COUNT(*) AS amount FROM room_order
+        WHERE check_in&gt;=#{start} AND check_in&lt;#{end} AND order_status IN (2,3)
+        GROUP BY check_in ORDER BY check_in
+    </select>
+
+    <select id="typeOptions" resultType="map">
+        SELECT t.id,t.type_name label
+        FROM room_type t WHERE t.is_deleted=0
+    </select>
+
+    <select id="rooms" resultType="map">
+        SELECT r.id,r.room_type_id roomTypeId,t.type_name typeName,
+               r.room_num roomNum,r.floor,r.status
+        FROM room r JOIN room_type t ON t.id=r.room_type_id
+        WHERE r.is_deleted=0 ORDER BY r.floor,r.room_num
+    </select>
+
+    <select id="dispatchRooms" resultType="map">
+        SELECT r.id,CONCAT(r.floor,' 层 · ',r.room_num) label FROM room r
+        WHERE r.is_deleted=0 AND r.status IN (1,3)
+          AND NOT EXISTS (SELECT 1 FROM clean_task c WHERE c.room_id=r.id AND c.status&lt;&gt;4)
+        ORDER BY r.room_num
+    </select>
+
+    <select id="members" resultType="map">
+        SELECT u.id,u.username,l.level_name levelName,m.points,m.total_points totalPoints,
+            (SELECT COUNT(*) FROM coupon c WHERE c.user_id=u.id AND c.status=1 AND c.expire_time&gt;NOW()) coupons
+        FROM user_member m JOIN user u ON m.user_id=u.id JOIN member_level l ON m.level_id=l.id
+        WHERE u.is_deleted=0 ORDER BY m.update_time DESC LIMIT 200
+    </select>
+
+    <select id="accounts" resultType="map">
+        SELECT u.id,u.username,CONCAT(LEFT(u.phone,3),'****',RIGHT(u.phone,4)) phone,u.status,
+               GROUP_CONCAT(r.role_name ORDER BY r.id SEPARATOR ' / ') roles
+        FROM user u LEFT JOIN user_role ur ON ur.user_id=u.id LEFT JOIN role r ON r.id=ur.role_id
+        WHERE u.is_deleted=0 AND (u.phone=#{search} OR u.username LIKE CONCAT('%',#{search},'%') OR #{search}='')
+        GROUP BY u.id ORDER BY u.id DESC LIMIT 100
+    </select>
+</mapper>
