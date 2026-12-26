@@ -1,13 +1,14 @@
 <script setup lang="ts">
-import { ref, onMounted } from 'vue'
+import { computed, ref, onMounted } from 'vue'
 import { ElCheckboxGroup, ElCheckbox, ElMessage, ElMessageBox } from 'element-plus'
 import { api } from '@/api/http'
 
-type Role = { id:number,roleName:string }
+type Role = { id:number,roleName:string, managed:boolean }
 type Perm = { id:number,permName:string,permKey:string }
 const roles = ref<Role[]>([])
 const permissions = ref<Perm[]>([])
 const roleId = ref<number>()
+const managed = computed(()=>roles.value.find(r=>r.id===roleId.value)?.managed)
 const selected = ref<number[]>([])
 const loading = ref(false)
 async function select(id:number) {
@@ -46,11 +47,11 @@ async function save() {
   </div>
   <section v-loading="loading" class="panel">
     <h3>可访问功能</h3>
-    <el-checkbox-group v-model="selected" :disabled="roleId===1">
-      <el-checkbox v-for="p in permissions" :key="p.id" :value="p.id">{{ p.permName }} · {{ p.permKey }}</el-checkbox>
+    <el-checkbox-group v-model="selected" :disabled="managed">
+      <el-checkbox v-for="p in permissions" :key="p.id" :value="p.id" :disabled="p.permKey==='clean:task:my'">{{ p.permName }} · {{ p.permKey }}</el-checkbox>
     </el-checkbox-group>
-    <p class="muted">系统管理员在此页只读。员工重新登录后可刷新菜单。</p>
-    <el-button type="primary" :disabled="roleId===1 || !roleId || loading" @click="save">保存权限</el-button>
+    <p class="muted">超级管理员及保洁人员角色只读。保洁资格请在保洁人员页办理。</p>
+    <el-button type="primary" :disabled="managed || !roleId || loading" @click="save">保存权限</el-button>
   </section>
 </template>
 

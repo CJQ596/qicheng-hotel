@@ -17,6 +17,7 @@ export const sections: { title:string, icon:keyof typeof sidebarIcons, links:Sta
     { path:'/orders', label:'前台订单', permission:'order:manage', component:() => import('./views/AdminOrdersView.vue') },
   ] },
   { title:'保洁管理', icon:'cleaning', links:[
+    { path:'/cleaners', label:'保洁人员', permission:'clean:staff:manage', component:() => import('./views/CleanerStaff.vue') },
     { path:'/cleaning', label:'保洁调度', permission:'clean:task:manage', component:() => import('./views/Dispatch.vue') },
   ] },
   { title:'会员管理', icon:'members', links:[

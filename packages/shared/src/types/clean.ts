@@ -1,5 +1,7 @@
 export type Task = {
   id:number
+  version:number
+  cleanerNo?:string
   roomNum:string
   floor:number
   cleanerId?:number

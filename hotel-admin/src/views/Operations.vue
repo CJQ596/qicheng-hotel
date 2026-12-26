@@ -70,9 +70,9 @@ async function edit(row:Row) {
   <el-pagination v-if="total>15" v-model:current-page="page" :page-size="15" :total="total" layout="prev,pager,next" @current-change="load"/>
   <el-dialog :model-value="!!target" :title="'分配角色 · '+target?.username" width="min(440px,92vw)" @close="target=undefined">
     <el-select v-model="selection" multiple placeholder="不选择角色即普通用户">
-      <el-option v-for="r in roles" :key="r.id" :value="r.id" :label="r.roleName"/>
+      <el-option v-for="r in roles" :key="r.id" :value="r.id" :label="r.roleName" :disabled="r.roleName==='保洁人员'"/>
     </el-select>
-    <p>保存后将替换该账号的角色。请让员工重新登录刷新菜单。</p>
+    <p>保洁角色由保洁人员页管理。其他角色保存后请员工刷新权限。</p>
     <template #footer><el-button v-if="target" type="primary" @click="update('/admin/userRole/assign',{ userId:target.id,roleIds:selection })">确认分配</el-button></template>
   </el-dialog>
 </template>

@@ -38,6 +38,12 @@ export const useAuthStore = defineStore('auth', () => {
     localStorage.setItem(USER_KEY, JSON.stringify(user.value))
   }
 
+  function updatePermissions(permissions:string[]) {
+    if (!user.value) return
+    user.value.permissions = permissions
+    localStorage.setItem(USER_KEY, JSON.stringify(user.value))
+  }
+
   function clear() {
     token.value = ''
     refreshToken.value = ''
@@ -47,5 +53,5 @@ export const useAuthStore = defineStore('auth', () => {
     localStorage.removeItem(USER_KEY)
   }
 
-  return { token, refreshToken, user, canManage, isLoggedIn, setLogin, rename, clear }
+  return { token, refreshToken, user, canManage, isLoggedIn, setLogin, rename, updatePermissions, clear }
 })
