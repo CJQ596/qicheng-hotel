@@ -8,6 +8,7 @@ import java.util.List;
 public class RoleVO {
 
     private Long id;
+    private boolean managed;
     private String roleName;
     private String remark;
     private List<Long> permIds;

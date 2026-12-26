@@ -16,6 +16,10 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.hotel.system.service.CleanerDirectory;
+import org.springframework.jdbc.core.JdbcTemplate;
+import com.hotel.system.util.UserContext;
+import java.util.TreeSet;
 import java.util.Collections;
 import java.util.List;
 import java.util.stream.Collectors;
@@ -24,23 +28,38 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class UserRoleServiceImpl extends ServiceImpl<UserRoleMapper, UserRole> implements UserRoleService {
 
+    private final CleanerDirectory directory;
+    private final JdbcTemplate db;
     private final UserMapper userMapper;
     private final RoleMapper roleMapper;
 
     @Override
     @Transactional
     public void assignRoles(AssignUserRoleDTO dto) {
-        // 清理旧角色
-        remove(new LambdaQueryWrapper<UserRole>().eq(UserRole::getUserId, dto.getUserId()));
-        // 插入新角色
-        if (dto.getRoleIds() != null && !dto.getRoleIds().isEmpty()) {
-            List<UserRole> list = dto.getRoleIds().stream().map(roleId -> {
-                UserRole ur = new UserRole();
-                ur.setUserId(dto.getUserId());
-                ur.setRoleId(roleId);
-                return ur;
-            }).collect(Collectors.toList());
-            saveBatch(list);
+        Long uid = dto.getUserId();
+        if (uid == null || uid.equals(UserContext.getUserId()))
+            throw new BusinessException(403,"不能修改自己的角色");
+        directory.lockUsers(uid);
+        var before = new TreeSet<>(db.queryForList(
+                "SELECT role_id FROM user_role WHERE user_id=? FOR UPDATE",Long.class,uid));
+        var after = new TreeSet<Long>();
+        if (dto.getRoleIds()!=null) for (Long id : dto.getRoleIds()) {
+            if (id==null || !after.add(id)) throw new BusinessException("角色列表无效");
+        }
+        long worker = directory.roleId();
+        if (before.contains(worker)!=after.contains(worker))
+            throw new BusinessException(409,"请到保洁人员页面办理入职或离职");
+        var ids = new TreeSet<>(before);
+        ids.addAll(after);
+        for (long id : ids) {
+            if (before.contains(id)==after.contains(id)) continue;
+            if (db.queryForList("SELECT id FROM role WHERE id=? FOR UPDATE",id).isEmpty())
+                throw new BusinessException(409,"角色已变化");
+            if (!db.queryForList("SELECT p.id FROM permission p JOIN role_permission rp ON p.id=rp.perm_id "+
+                    "WHERE rp.role_id=? AND p.perm_key='clean:staff:manage' FOR SHARE",id).isEmpty())
+                directory.require(CleanerDirectory.STAFF);
+            if (after.contains(id)) db.update("INSERT INTO user_role(user_id,role_id) VALUES(?,?)",uid,id);
+            else db.update("DELETE FROM user_role WHERE user_id=? AND role_id=?",uid,id);
         }
     }
 

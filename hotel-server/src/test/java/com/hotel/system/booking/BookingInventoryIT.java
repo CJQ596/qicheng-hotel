@@ -2,6 +2,10 @@ package com.hotel.system.booking;
 
 import com.hotel.system.common.BusinessException;
 import com.hotel.system.dto.OrderCreateDTO;
+import com.hotel.system.dto.StaffRequest.*;
+import com.hotel.system.service.CleanerDirectory;
+import com.hotel.system.service.CleanerStaffService;
+import com.hotel.system.util.UserContext;
 import com.hotel.system.service.RoomInventoryService;
 import com.hotel.system.service.RoomOrderService;
 import com.hotel.system.vo.RoomAvailabilityVO;
@@ -381,6 +385,7 @@ class BookingInventoryIT {
         for (String phone : List.of("13900007771", "13900007772")) {
             jdbc.update("INSERT INTO user(phone,username,status) VALUES(?,'保洁',1)", phone);
             jdbc.update("INSERT INTO user_role(user_id,role_id) SELECT id,3 FROM user WHERE phone=?", phone);
+            jdbc.update("INSERT INTO cleaner(user_id,cleaner_no,name,status) SELECT id,CONCAT('BJ',LPAD(id,6,'0')),username,1 FROM user WHERE phone=?",phone);
         }
         Long first = jdbc.queryForObject("SELECT id FROM user WHERE phone='13900007771'", Long.class);
         Long second = jdbc.queryForObject("SELECT id FROM user WHERE phone='13900007772'", Long.class);
@@ -586,6 +591,49 @@ class BookingInventoryIT {
         } finally {
             pool.shutdownNow();
         }
+    }
+
+    @Autowired private CleanerStaffService staff;
+    @Autowired private CleanerDirectory directory;
+    @Autowired private com.hotel.system.service.RoleService roles;
+    @Autowired private com.hotel.system.service.UserRoleService userRoles;
+
+    private long account(String phone, String role) {
+        jdbc.update("INSERT INTO user(phone,username) VALUES(?,'测试')",phone);
+        long id = jdbc.queryForObject("SELECT id FROM user WHERE phone=?",Long.class,phone);
+        if (role != null) jdbc.update("INSERT INTO user_role(user_id,role_id) SELECT ?,id FROM role WHERE role_name=?",id,role);
+        return id;
+    }
+
+    @Test
+    void staffLifecyclePreservesGuestAndOtherRoles() {
+        long admin = account("13900007801","超级管理员");
+        long worker = account("13900007802","前台操作员");
+        UserContext.setUserId(admin);
+        try {
+            assertThat(roles.getUserPermKeys(admin)).contains(CleanerDirectory.STAFF).doesNotContain(CleanerDirectory.MY);
+            assertThat(directory.eligible(admin)).isFalse();
+            assertThat(staff.lookup("13900007803").get("match")).isEqualTo("UNREGISTERED");
+            var hire = new Hire(worker,"13900007802","员工甲","工作备注");
+            var row = staff.hire(hire);
+            long id = ((Number)row.get("staffId")).longValue();
+            assertThat(directory.eligible(worker)).isTrue();
+            assertThat(staff.page(new Search("员工","13900007802",null,1,1,10)).getTotal()).isOne();
+            assertThatThrownBy(() -> staff.hire(hire)).isInstanceOf(BusinessException.class);
+            var replacement = new com.hotel.system.dto.AssignUserRoleDTO();
+            replacement.setUserId(worker);
+            replacement.setRoleIds(List.of());
+            assertThatThrownBy(() -> userRoles.assignRoles(replacement)).isInstanceOf(BusinessException.class);
+            assertThatThrownBy(() -> roles.deleteRole(directory.roleId())).isInstanceOf(BusinessException.class);
+            staff.edit(id,new Edit("员工甲改","",0L));
+            assertThatThrownBy(() -> staff.change(id,0L,false)).isInstanceOf(BusinessException.class);
+            staff.change(id,1L,false);
+            assertThat(roles.getUserPermKeys(worker)).contains("order:manage").doesNotContain(CleanerDirectory.MY);
+            assertThat(directory.eligible(worker)).isFalse();
+            assertThat(staff.change(id,2L,true)).containsEntry("cleanerNo",row.get("cleanerNo"));
+            assertThat(staff.history(id,1,10).getTotal()).isEqualTo(3);
+            assertThat(directory.eligible(worker)).isTrue();
+        } finally { UserContext.clear(); }
     }
 
     // ==================== 辅助 ====================

@@ -26,6 +26,10 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.*;
+import com.hotel.system.service.CleanerDirectory;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
+import org.springframework.jdbc.core.JdbcTemplate;
 import java.util.stream.Collectors;
 
 @Service
@@ -36,6 +40,30 @@ public class RoleServiceImpl extends ServiceImpl<RoleMapper, Role> implements Ro
     private final PermissionMapper permissionMapper;
     private final UserRoleMapper userRoleMapper;
     private final RedisUtil redisUtil;
+    private final CleanerDirectory directory;
+    private final JdbcTemplate db;
+
+    private boolean managed(String name) {
+        return CleanerDirectory.ROLE.equals(name) || CleanerDirectory.ADMIN.equals(name);
+    }
+
+    private void editable(Long id) {
+        var names = db.queryForList("SELECT role_name FROM role WHERE id=? FOR UPDATE",String.class,id);
+        if (names.isEmpty()) throw new BusinessException(404,"角色不存在");
+        if (managed(names.get(0))) throw new BusinessException(409,"受管角色不可更改");
+    }
+
+    private void invalidate(Long id) {
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override public void afterCommit() {
+                try {
+                    redisUtil.delete(ROLE_PERM_CACHE_PREFIX + id);
+                } catch (RuntimeException ex) {
+                    log.warn("权限缓存清理失败，角色 ID " + id + " " + ex.getClass().getSimpleName());
+                }
+            }
+        });
+    }
 
     private static final String ROLE_PERM_CACHE_PREFIX = "role:perm:single:";
     private static final long CACHE_TTL_SECONDS = 1800; // 30 min
@@ -46,6 +74,7 @@ public class RoleServiceImpl extends ServiceImpl<RoleMapper, Role> implements Ro
         List<RoleVO> voList = page.getRecords().stream().map(role -> {
             RoleVO vo = new RoleVO();
             BeanUtils.copyProperties(role, vo);
+            vo.setManaged(managed(role.getRoleName()));
             List<Long> permIds = getPermIdsByRoleId(role.getId());
             vo.setPermIds(permIds);
             return vo;
@@ -60,23 +89,29 @@ public class RoleServiceImpl extends ServiceImpl<RoleMapper, Role> implements Ro
         return list().stream().map(role -> {
             RoleVO vo = new RoleVO();
             BeanUtils.copyProperties(role, vo);
+            vo.setManaged(managed(role.getRoleName()));
             return vo;
         }).collect(Collectors.toList());
     }
 
     @Override
     public RoleVO createRole(RoleCreateDTO dto) {
+        if (managed(dto.getRoleName())) throw new BusinessException(409,"受管角色不可重复创建");
         Role role = new Role();
         role.setRoleName(dto.getRoleName());
         role.setRemark(dto.getRemark());
         save(role);
         RoleVO vo = new RoleVO();
         BeanUtils.copyProperties(role, vo);
+        vo.setManaged(managed(role.getRoleName()));
         return vo;
     }
 
     @Override
+    @Transactional
     public void updateRole(RoleUpdateDTO dto) {
+        editable(dto.getId());
+        if (managed(dto.getRoleName())) throw new BusinessException(409,"不能使用受管角色名");
         Role role = getById(dto.getId());
         if (role == null) {
             throw new BusinessException("角色不存在");
@@ -93,16 +128,29 @@ public class RoleServiceImpl extends ServiceImpl<RoleMapper, Role> implements Ro
     @Override
     @Transactional
     public void deleteRole(Long id) {
+        editable(id);
+        if (db.queryForObject("SELECT COUNT(*) FROM role_permission rp JOIN permission p ON p.id=rp.perm_id "+
+                "WHERE rp.role_id=? AND p.perm_key=?",Integer.class,id,CleanerDirectory.STAFF)>0)
+            directory.require(CleanerDirectory.STAFF);
         removeById(id);
         // 清理关联数据
         rolePermissionMapper.delete(new LambdaQueryWrapper<RolePermission>().eq(RolePermission::getRoleId, id));
         userRoleMapper.delete(new LambdaQueryWrapper<UserRole>().eq(UserRole::getRoleId, id));
-        redisUtil.delete(ROLE_PERM_CACHE_PREFIX + id);
+        invalidate(id);
     }
 
     @Override
     @Transactional
     public void assignPermissions(AssignPermDTO dto) {
+        editable(dto.getRoleId());
+        var before = new HashSet<>(getPermIdsByRoleId(dto.getRoleId()));
+        var after = new HashSet<Long>(dto.getPermIds()==null ? List.of() : dto.getPermIds());
+        for (Permission perm : permissionMapper.selectList(null)) {
+            if (before.contains(perm.getId()) == after.contains(perm.getId())) continue;
+            if (CleanerDirectory.MY.equals(perm.getPermKey()) && after.contains(perm.getId()))
+                throw new BusinessException(409,"请通过保洁人员页面办理入职");
+            if (CleanerDirectory.STAFF.equals(perm.getPermKey())) directory.require(CleanerDirectory.STAFF);
+        }
         // 清理旧权限
         rolePermissionMapper.delete(
             new LambdaQueryWrapper<RolePermission>().eq(RolePermission::getRoleId, dto.getRoleId())
@@ -120,7 +168,7 @@ public class RoleServiceImpl extends ServiceImpl<RoleMapper, Role> implements Ro
             }
         }
         // 清理 Redis 缓存
-        redisUtil.delete(ROLE_PERM_CACHE_PREFIX + dto.getRoleId());
+        invalidate(dto.getRoleId());
     }
 
     @Override
@@ -176,6 +224,9 @@ public class RoleServiceImpl extends ServiceImpl<RoleMapper, Role> implements Ro
         for (UserRole ur : userRoles) {
             allPermKeys.addAll(getRolePermKeys(ur.getRoleId()));
         }
+        allPermKeys.removeAll(Set.of(CleanerDirectory.MY,CleanerDirectory.STAFF,CleanerDirectory.DISPATCH));
+        allPermKeys.addAll(directory.management(userId));
+        if (directory.eligible(userId)) allPermKeys.add(CleanerDirectory.MY);
         return allPermKeys;
     }
 
