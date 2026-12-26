@@ -526,6 +526,7 @@ CREATE TABLE `clean_task` (
   `finish_time` datetime     DEFAULT NULL,
   `error_desc`  varchar(255) DEFAULT NULL,
   `create_time` datetime     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  version BIGINT NOT NULL DEFAULT 0,
   PRIMARY KEY (`id`),
   KEY `idx_room` (`room_id`),
   KEY `idx_cleaner_status` (`cleaner_id`, `status`),
@@ -562,6 +563,29 @@ CREATE TABLE `sys_log` (
 --                            初 始 化 数 据
 -- ============================================================================
 
+CREATE TABLE cleaner (
+  id BIGINT NOT NULL AUTO_INCREMENT,
+  user_id BIGINT NOT NULL,
+  cleaner_no VARCHAR(24) NOT NULL,
+  name VARCHAR(50) NOT NULL,
+  status TINYINT NOT NULL,
+  hire_date DATE NULL,
+  leave_date DATE NULL,
+  remark VARCHAR(255) NULL,
+  version BIGINT NOT NULL DEFAULT 0,
+  create_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  update_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  UNIQUE KEY uk_cleaner_user (user_id),
+  UNIQUE KEY uk_cleaner_no (cleaner_no),
+  KEY idx_cleaner_status_id (status,id),
+  CONSTRAINT fk_cleaner_user FOREIGN KEY (user_id) REFERENCES user(id) ON DELETE RESTRICT ON UPDATE CASCADE,
+  CONSTRAINT ck_cleaner_term CHECK (
+    (status=1 AND leave_date IS NULL) OR
+    (status=0 AND leave_date IS NOT NULL AND (hire_date IS NULL OR leave_date>=hire_date))
+  )
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='保洁档案，离职保留';
+
 INSERT INTO `room_type` (`id`, `type_name`, `price`, `area`, `bed_num`, `rent_type`, `intro`, `status`) VALUES
 (1, '高级大床房', 328.00, 25, 1, '日租', '25㎡ · 1.8m 大床 · 含双早', 1),
 (2, '豪华双床房', 428.00, 32, 2, '日租', '32㎡ · 两张 1.2m 床 · 含双早', 1),
@@ -594,7 +618,7 @@ INSERT INTO `permission` (`id`, `perm_name`, `perm_key`, `parent_id`) VALUES
 (4, '保洁管理', 'service', 0),
 (5, '评论社区',   'comment', 0);
 
--- 叶子权限：与代码中 @RequiresPerm 的 13 个 key 一一对应
+-- 叶子权限：与代码中 @RequiresPerm 的 14 个 key 一一对应
 INSERT INTO `permission` (`id`, `perm_name`, `perm_key`, `parent_id`) VALUES
 (6,  '用户管理',     'system:user:manage',   1),
 (7,  '角色权限管理', 'system:role:manage',   1),
@@ -607,6 +631,7 @@ INSERT INTO `permission` (`id`, `perm_name`, `perm_key`, `parent_id`) VALUES
 (14, '支付管理',     'payment:manage',       3),
 (15, '住客管理',     'customer:manage',      3),
 (17, '保洁任务管理', 'clean:task:manage',    4),
+(18, '保洁人员管理', 'clean:staff:manage', 4),
 (19, '我的保洁任务', 'clean:task:my',        4),
 (20, '评论管理',     'comment:manage',       5);
 
