@@ -7,7 +7,7 @@ import { createDesk } from '../src/pkg-cleaner/desk'
 
 const send = vi.fn()
 const switchTab = vi.fn()
-const task = { id: 9, cleanerId: 3, status: 2, roomNum: '501', floor: 5 }
+const task = { id: 9, version: 6, cleanerId: 3, status: 2, roomNum: '501', floor: 5 }
 const result = (records: unknown[], total = records.length) => ({ records, total })
 function answer(data: unknown, code = 200) {
   send.mockImplementationOnce(({ success }) => success({ statusCode: 200, data: { code, data } }))
@@ -72,6 +72,7 @@ it('accepts once and reloads the in-progress list, then requires finish confirma
   answer(result([{ ...task, status: 3 }]))
   await Promise.all([desk.act(9, 'accept'), desk.act(9, 'accept')])
   expect(desk.status.value).toBe(3)
+  expect(send.mock.calls[1][0].data).toEqual({ version: 6 })
   expect(send.mock.calls[1][0].url).toContain('/cleaner/task/accept/9')
   await desk.act(9, 'finish')
   expect(send).toHaveBeenCalledTimes(3)
@@ -79,6 +80,7 @@ it('accepts once and reloads the in-progress list, then requires finish confirma
   answer(null)
   answer(result([]))
   await desk.act(9, 'finish')
+  expect(send.mock.calls[3][0].data).toEqual({ version: 6 })
   expect(send.mock.calls[3][0].url).toContain('/cleaner/task/finish/9')
   expect(desk.rows.value).toEqual([])
   expect(desk.status.value).toBe(2)
@@ -118,7 +120,7 @@ it('reports only a selected in-progress task and drops the draft after a reassig
   answer(result([{ ...task, status: 5 }]))
   await desk.act(9, 'error')
   expect(send.mock.calls[1][0]).toMatchObject({
-    url: expect.stringContaining('/cleaner/task/error'), method: 'POST', data: { taskId: 9, errorDesc: '门锁异常' }
+    url: expect.stringContaining('/cleaner/task/error'), method: 'POST', data: { taskId: 9, version: 6, errorDesc: '门锁异常' }
   })
   expect(desk.status.value).toBe(5)
   expect(desk.reason.value).toBe('')
@@ -196,4 +198,43 @@ it('clears denied tasks, drops only cleaner access and returns to the guest tab'
   expect(desk.rows.value).toEqual([])
   expect(desk.session.user?.permissions).toEqual(['other'])
   expect(switchTab).toHaveBeenCalledTimes(1)
+})
+
+it('rechecks employment without replacing guest identity and fails closed offline', async () => {
+  await start([])
+  const session = useSession()
+  answer({ userId: 3, permissions: ['clean:task:my'] })
+  expect(await session.refreshPermissions()).toBe(true)
+  send.mockImplementationOnce(({ fail }) => fail())
+  await session.refreshPermissions()
+  expect(session.canClean).toBe(false)
+  expect(session.workError).toBe(true)
+  expect(session.user?.id).toBe(3)
+  answer({ userId: 3, permissions: [] })
+  await session.refreshPermissions()
+  expect(session.workError).toBe(false)
+  expect(session.canClean).toBe(false)
+})
+
+it('discards a late grant after a task permission denial', async () => {
+  await start()
+  let finish!: () => void
+  send.mockImplementationOnce(({ success }) => {
+    finish = () => success({ statusCode: 200, data: { code: 200, data: { userId: 3, permissions: ['clean:task:my'] } } })
+  })
+  const session = useSession()
+  const pending = session.refreshPermissions()
+  session.denyCleaner()
+  finish()
+  await pending
+  expect(session.canClean).toBe(false)
+  expect(session.verifying).toBe(false)
+})
+
+it('never displays a task missing its write version', async () => {
+  const desk = await start()
+  answer(result([{ ...task, version: undefined }]))
+  await desk.show()
+  expect(desk.rows.value).toEqual([])
+  expect(desk.error.value).toBeTruthy()
 })

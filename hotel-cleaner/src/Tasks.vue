@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox, ElPagination } from 'element-plus'
-import { api } from '@/api/http'
+import { refreshPermissions } from '@/api/permissions'
+import { useAuthStore } from '@/stores/auth'
+import { api, ApiError } from '@/api/http'
 import { dateAt } from '@/utils/stay'
 import type { PageResult } from '@/types'
 import type { Task } from '@/types/clean'
@@ -15,15 +17,39 @@ const page = ref(1)
 const result = ref<PageResult<Task>>()
 const busy = ref(false)
 const failed = ref(false)
+const auth = useAuthStore()
+const router = useRouter()
 let version = 0
+
+function revoked() {
+  version++
+  result.value = undefined
+  ElMessageBox.close()
+  auth.clear()
+  ElMessage.warning('保洁工作权限已失效，请重新登录工作台')
+  void router.replace('/login')
+}
+
 async function load() {
   const id = ++version
   failed.value = false
+  result.value = undefined
+  ElMessageBox.close()
   try {
+    const verified = await refreshPermissions()
+    if (id !== version) return
+    if (!verified) { failed.value = true; return }
+    if (!auth.user?.permissions.includes('clean:task:my')) return revoked()
     const data = await api.get<PageResult<Task>>('/cleaner/task/my', { status:status.value, pageNum:page.value })
-    if (id === version) result.value = data
-  } catch {
-    if (id === version) failed.value = true
+    if (id !== version) return
+    if (data.records.some(row => row.cleanerId!==auth.user?.id || row.status!==status.value ||
+        !Number.isSafeInteger(row.version) || row.version<0)) throw new Error('任务列表已变化')
+    if (page.value>1 && !data.records.length) { page.value=1; void load(); return }
+    result.value = data
+  } catch (e) {
+    if (id !== version) return
+    if (e instanceof ApiError && e.code===403) return revoked()
+    failed.value = true
   }
 }
 function select(id:number) {
@@ -36,10 +62,15 @@ onMounted(() => {
   load()
   window.addEventListener('focus', load)
 })
-onUnmounted(() => window.removeEventListener('focus', load))
+onUnmounted(() => {
+  version++
+  ElMessageBox.close()
+  window.removeEventListener('focus', load)
+})
 
 async function act(task:Task, action:'accept'|'finish'|'error') {
-  if (busy.value) return
+  if (busy.value || !result.value?.records.includes(task)) return
+  const id = version
   let body
   if (action === 'error') {
     const answer = await ElMessageBox.prompt('请描述现场情况，便于前台处理。','上报异常',{
@@ -52,16 +83,21 @@ async function act(task:Task, action:'accept'|'finish'|'error') {
   if (action === 'finish' && !await ElMessageBox.confirm(task.floor + ' 层 ' + task.roomNum + ' 已清扫并检查完毕？确认后前台可以再次分房。','完成清扫',{
     confirmButtonText:'确认完成',cancelButtonText:'继续清扫'
   }).catch(() => false)) return
+  if (id!==version || busy.value) return
   busy.value = true
   try {
-    await api.post('/cleaner/task/' + action + (body ? '' : '/' + task.id), undefined, body)
+    await api.post('/cleaner/task/' + action + (body ? '' : '/' + task.id), undefined, { ...body, version:task.version })
+    if (id !== version) return
     ElMessage.success({accept:'已开始清扫',finish:'已完成，房间恢复空闲',error:'异常已交前台处理'}[action])
     status.value = action === 'accept' ? 3 : action === 'error' ? 5 : 2
     page.value = 1
     result.value = undefined
+  } catch (e) {
+    if (id === version && e instanceof ApiError && e.code===403) return revoked()
+    if (!(e instanceof ApiError)) ElMessage.warning('结果待确认，请核对任务后再操作')
   } finally {
     busy.value = false
-    await load()
+    if (id === version) await load()
   }
 }
 </script>

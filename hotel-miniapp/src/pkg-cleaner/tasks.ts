@@ -5,6 +5,7 @@ export const labels = { 2: '待开始', 3: '清扫中', 4: '已完成', 5: '异�
 export type Status = keyof typeof labels
 export type Task = {
   id: number
+  version: number
   floor: number
   roomNum: string
   cleanerId: number
@@ -25,6 +26,7 @@ export async function myTasks(status: Status, pageNum: number) {
     method: 'GET', data: { status, pageNum, pageSize }, header: { Authorization: 'Bearer ' + token }
   }))
   if (!Array.isArray(result.records) || result.records.some(task =>
+    !Number.isSafeInteger(task.version) || task.version < 0 ||
     task.cleanerId !== owner || task.status !== status || !Number.isSafeInteger(task.id) || task.id <= 0)) {
     throw new Error('任务信息不一致，请刷新')
   }
@@ -40,13 +42,13 @@ export function validReason(text: string) {
 
 export function operate(task: Task, action: Action, reason: string) {
   const session = useSession()
-  if (!session.canClean || task.cleanerId !== session.user?.id ||
+  if (!Number.isSafeInteger(task.version) || task.version < 0 || !session.canClean || task.cleanerId !== session.user?.id ||
       task.status !== (action === 'accept' ? 2 : 3)) {
     throw new Error('请刷新本人任务后重试')
   }
   if (action === 'error' && !validReason(reason)) throw new Error('请填写 1 至 255 字的异常说明')
   const path = action === 'error' ? 'error' : action + '/' + task.id
-  const data = action === 'error' ? { taskId: task.id, errorDesc: reason.trim() } : undefined
+  const data: Record<string, string | number> = action === 'error' ? { taskId: task.id, errorDesc: reason.trim(), version: task.version } : { version: task.version }
   return session.authorized(token => request<void>('/cleaner/task/' + path, {
     method: 'POST', data, header: { Authorization: 'Bearer ' + token }
   }, true))

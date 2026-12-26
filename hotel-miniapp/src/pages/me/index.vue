@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { onShow } from '@dcloudio/uni-app'
 import { computed, ref } from 'vue'
 import { useOrders } from '../../stores/orders'
 import AccountBanner from '../../components/AccountBanner.vue'
@@ -12,8 +13,10 @@ const exiting = ref(false)
 const name = computed(() => session.user?.username?.replace(/1\d{10}/g, '住客') || '栖程住客')
 const phone = computed(() => session.user?.phone.replace(/^(\d{3})\d+(\d{4})$/, '$1 **** $2'))
 
-function work() {
-  if (!session.canClean || session.checking) return
+onShow(() => { void session.refreshPermissions() })
+
+async function work() {
+  if (session.verifying || !await session.refreshPermissions()) return
   uni.navigateTo({ url: '/pkg-cleaner/tasks', fail: () => uni.showToast({ title: '工作台打开失败，请重试', icon: 'none' }) })
 }
 
@@ -61,7 +64,10 @@ async function exit(switching: boolean) {
           <text>账号权限</text>
           <text>{{ session.user.permissions.length ? '已授权 ' + session.user.permissions.length + ' 项' : '普通住客' }}</text>
         </view>
-        <button v-if="session.canClean" class="work primary" @tap="work">进入保洁工作台　›</button>
+        <button class="verify" :disabled="session.verifying" @tap="session.refreshPermissions()">
+          {{ session.verifying ? '正在核验权限…' : session.workError ? '工作权限未确认，点击重试' : '刷新工作权限' }}
+        </button>
+        <button v-if="session.canClean && !session.verifying" class="work primary" @tap="work">进入保洁工作台　›</button>
         <view class="benefit" @tap="open('points')">
           <text>{{ member?.levelName || '会员与积分' }}</text>
           <text>{{ member ? member.points + ' 积分' : '积分明细' }} ›</text>
@@ -94,6 +100,7 @@ async function exit(switching: boolean) {
 </style>
 
 <style scoped>
+.verify { color: #125641; font-size: 26rpx; background: #edf5f1; margin-top: 16rpx; }
 .link { display: flex; justify-content: space-between; padding: 26rpx 4rpx; border-bottom: 1rpx solid #e5e9e3; }
 .benefit { margin-top: 30rpx; padding: 30rpx; border-radius: 18rpx; display: flex; justify-content: space-between; color: #ffdfa6; background: #174c3e; }
 .edit { padding: 20rpx 0 20rpx 16rpx; font-size: 26rpx; color: #125641; }

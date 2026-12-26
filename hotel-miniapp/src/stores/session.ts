@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia'
 import { computed, ref, shallowRef } from 'vue'
 import * as auth from '../api/auth'
-import { base } from '../api/request'
+import { base, request } from '../api/request'
 
 const key = 'qicheng:session:' + import.meta.env.MODE + ':' + base
 type Session = {
@@ -16,15 +16,24 @@ function codeOf(error: unknown) {
 
 export const useSession = defineStore('session', () => {
   const user = shallowRef<auth.Profile>()
-  const canClean = computed(() => !!user.value?.permissions.includes('clean:task:my'))
+  const canClean = computed(() => !workError.value && !!user.value?.permissions.includes('clean:task:my'))
   const checking = ref(false)
   const notice = ref('')
   const canRetry = ref(false)
   let active: Session | undefined
   let attempt = 0
+  let permissionCheck = 0
+  const verifying = ref(false)
+  const workError = ref(false)
+
+  function invalidateCheck() {
+    permissionCheck++
+    verifying.value = workError.value = false
+  }
 
   function clear(message = '') {
     attempt++
+    invalidateCheck()
     active = undefined
     user.value = undefined
     checking.value = canRetry.value = false
@@ -36,6 +45,7 @@ export const useSession = defineStore('session', () => {
     session.accessToken = result.accessToken
     session.refreshToken = result.refreshToken
     if (active !== session) return
+    invalidateCheck()
     user.value = result.user
     canRetry.value = false
     notice.value = ''
@@ -94,6 +104,7 @@ export const useSession = defineStore('session', () => {
       if (typeof saved !== 'string' || !saved.trim()) return clear()
       active = { refreshToken: saved }
     }
+    invalidateCheck()
     checking.value = true
     await rotate(active).catch(() => {}) // 失败由「我的」统一提示，游客仍可查房。
   }
@@ -130,7 +141,33 @@ export const useSession = defineStore('session', () => {
     return send(active, operation)
   }
 
+  async function refreshPermissions() {
+    if (!active || !user.value || checking.value) return false
+    const id = ++permissionCheck
+    verifying.value = true
+    try {
+      const data = await authorized(token => request<{userId:number, permissions:string[]}>('/api/me/permissions', {
+        method: 'GET', header: { Authorization: 'Bearer ' + token }
+      }))
+      if (id !== permissionCheck || !user.value) return false
+      if (data.userId !== user.value.id || !Array.isArray(data.permissions)) throw new Error('权限校验失败')
+      user.value = { ...user.value, permissions: data.permissions }
+      workError.value = false
+      if (canClean.value && notice.value === '保洁权限已失效，已返回住客端') notice.value = ''
+      return canClean.value
+    } catch (error) {
+      if (id === permissionCheck && user.value) {
+        if (codeOf(error) === 403) denyCleaner()
+        else workError.value = true
+      }
+      return false
+    } finally {
+      if (id === permissionCheck) verifying.value = false
+    }
+  }
+
   function denyCleaner() {
+    invalidateCheck()
     if (!user.value) return
     notice.value = '保洁权限已失效，已返回住客端'
     user.value = { ...user.value, permissions: user.value.permissions.filter(p => p !== 'clean:task:my') }
@@ -155,5 +192,5 @@ export const useSession = defineStore('session', () => {
     }
   }
 
-  return { user, canClean, denyCleaner, checking, canRetry, notice, login, cancelLogin, restore, authorized, rename, logout }
+  return { user, canClean, denyCleaner, refreshPermissions, verifying, workError, checking, canRetry, notice, login, cancelLogin, restore, authorized, rename, logout }
 })
