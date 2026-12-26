@@ -3,7 +3,7 @@ import { computed, ref, watch } from 'vue'
 import { onLoad, onShow, onHide, onUnload } from '@dcloudio/uni-app'
 import { orderDetail, statuses, failure, actions, actionLabels, changeOrder, paymentDeadline, type Action, type Order } from '../api/orders'
 import { useOrders } from '../stores/orders'
-import { returnToTab } from '../platform/navigation'
+import { openReviews, returnToTab } from '../platform/navigation'
 import { resource } from '../utils/resource'
 
 import { memberInfo } from '../api/member'
@@ -110,6 +110,7 @@ watch(() => session.user?.id, () => { order.value = undefined; pending.value = u
       <view v-if="order.orderStatus === 1" class="hint">
         {{ minutes > 0 ? '剩余支付时间约 ' + minutes + ' 分钟' : '支付窗口已过，请取消订单或联系前台核实库存占用。' }}
       </view>
+      <button v-if="order.orderStatus === 5" class="primary review" @tap="openReviews('id', order.id)">入住评价</button>
       <view v-if="pending" class="panel">
         <view class="title">确认{{ actionLabels[pending] }}？</view>
         <view class="hint">{{ pending === 'pay' ? '仅模拟支付，不会实际扣款。' : '确认后将释放全部间夜，操作不可撤销。' }}</view>

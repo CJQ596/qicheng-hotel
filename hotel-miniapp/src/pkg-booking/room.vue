@@ -7,7 +7,7 @@ import { resource } from '../utils/resource'
 import { nights, type Stay } from '../utils/stay'
 import { isFavorite, setFavorite } from '../api/favorites'
 import { personal } from '../utils/personal'
-import { openLogin, openRoom, returnToTab } from '../platform/navigation'
+import { openReviews, openLogin, openRoom, returnToTab } from '../platform/navigation'
 import { selection, quote, subtotal, type Quote } from './quote'
 
 const stay = ref(selection())
@@ -47,6 +47,9 @@ onShow(load)
       <view class="line tools">
         <button class="favorite" :disabled="saving || session.checking" @tap="toggle">
           {{ !session.user ? '登录收藏' : favoriteError ? '重查收藏' : favorite ? '已收藏 · 取消' : '收藏房型' }}
+        </button>
+        <button class="reviews" @tap="session.user ? openReviews('type', room.id) : openLogin('room')">
+          {{ session.user ? '查看评价' : '登录看评价' }}
         </button>
       </view>
       <StayPicker :stay="stay" @change="choose" />

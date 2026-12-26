@@ -26,7 +26,8 @@
       { "path": "profile", "style": { "navigationBarTitleText": "编辑资料" } },
       { "path": "points", "style": { "navigationBarTitleText": "会员与积分" } },
       { "path": "wallet", "style": { "navigationBarTitleText": "兑换与券包" } },
-      { "path": "favorites", "style": { "navigationBarTitleText": "我的收藏" } }
+      { "path": "favorites", "style": { "navigationBarTitleText": "我的收藏" } },
+      { "path": "review", "style": { "navigationBarTitleText": "入住评价" } }
     ]
   }],
   "globalStyle": {

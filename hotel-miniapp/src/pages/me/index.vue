@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import { useOrders } from '../../stores/orders'
 import AccountBanner from '../../components/AccountBanner.vue'
 import { demoEnabled } from '../../api/auth'
 import { openLogin, returnToTab } from '../../platform/navigation'
@@ -10,6 +11,13 @@ const { session, data: member, error, load } = personal(memberInfo)
 const exiting = ref(false)
 const name = computed(() => session.user?.username?.replace(/1\d{10}/g, '住客') || '栖程住客')
 const phone = computed(() => session.user?.phone.replace(/^(\d{3})\d+(\d{4})$/, '$1 **** $2'))
+
+function completed() {
+  const orders = useOrders()
+  orders.reset()
+  orders.status = 5
+  returnToTab('orders')
+}
 
 function open(page: 'profile' | 'points' | 'wallet' | 'favorites') {
   uni.navigateTo({ url: '/pkg-member/' + page })
@@ -55,6 +63,7 @@ async function exit(switching: boolean) {
         <view v-if="error" class="warning" @tap="load">{{ error }} · 点击重试</view>
         <view class="link" @tap="open('wallet')">兑换与券包 <text>›</text></view>
         <view class="link" @tap="open('favorites')">我的收藏 <text>›</text></view>
+        <view class="link" @tap="completed">入住评价 <text>已完成订单 ›</text></view>
         <button class="switch" @tap="exit(true)">切换账号</button>
       </template>
       <template v-else-if="session.canRetry">

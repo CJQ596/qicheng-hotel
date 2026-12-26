@@ -5,6 +5,7 @@ import { todayInShanghai, validStay, type Stay } from '../utils/stay'
 export type Order = Stay & {
   id: number
   orderNo: string
+  roomTypeId: number
   pointsDeduct?: number
   typeName: string | null
   days: number

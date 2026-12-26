@@ -6,6 +6,10 @@ export function openRoom(id: number, stay: Stay, page: 'room' | 'confirm' = 'roo
   uni.navigateTo({ url: '/pkg-booking/' + page + '?id=' + id + '&checkIn=' + stay.checkIn + '&checkOut=' + stay.checkOut })
 }
 
+export function openReviews(key: 'id' | 'type', value: number) {
+  uni.navigateTo({ url: '/pkg-member/review?' + key + '=' + value })
+}
+
 export function openLogin(from: Tab | 'confirm' | 'room') {
   uni.navigateTo({ url: '/pages/login/index?from=' + from })
 }
