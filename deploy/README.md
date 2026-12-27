@@ -43,8 +43,38 @@ python3 check-web.py
 
 Nginx 只连接 web 网络，将两个站点的 `/gateway/` 转发至后端。检查脚本验证首页、前端路由回退、JS 和 CSS、缺失资源的 404 响应及酒店和房型查询。实际登录和业务操作需另行验收。若更换了整个 static 目录或 nginx.conf 文件，在上述启动命令中添加 `--force-recreate` 重新挂载。需要暂停网站时用 `sudo docker compose stop nginx`。
 
-两个端口仅绑定虚拟机回环地址。在 Windows PowerShell 里将下方的 `user@vm` 替换为实际 SSH 目标，按需用 `-i` 指定密钥。保持窗口打开，在浏览器访问 [官网](http://127.0.0.1:15173/) 和 [管理后台](http://127.0.0.1:15174/)。按 Ctrl+C 关闭隧道。
+## Windows 访问与小程序联调
+
+两个站点和后端仅绑定虚拟机回环地址。在 Windows PowerShell 里将下方的 `user@vm` 替换为实际 SSH 目标，按需用 `-i` 指定密钥。保持窗口打开，在浏览器访问 [官网](http://127.0.0.1:15173/) 和 [管理后台](http://127.0.0.1:15174/)。按 Ctrl+C 关闭隧道。
 
 ```powershell
-ssh -NT -o ExitOnForwardFailure=yes -L 127.0.0.1:15173:127.0.0.1:15173 -L 127.0.0.1:15174:127.0.0.1:15174 user@vm
+ssh -NT -o ExitOnForwardFailure=yes -L 127.0.0.1:15173:127.0.0.1:15173 -L 127.0.0.1:15174:127.0.0.1:15174 -L 127.0.0.1:18080:127.0.0.1:18080 user@vm
 ```
+
+新库不预置管理员。先在官网用虚构账号登录，验证码由部署者在虚拟机上查看 `.private/server.env` 中的 `APP_AUTH_DEMO_CODE`。按[首次授权说明](../README.md#本地演示)在虚拟机的 `qicheng_demo` 库授权后重新登录。请勿分享验证码或配置文件。
+
+在仓库根目录另开 PowerShell 窗口。已安装小程序依赖且锁文件未变时，可跳过 `npm.cmd ci`。
+
+```powershell
+Set-Location hotel-miniapp
+npm.cmd ci
+$env:VITE_API_BASE_URL = 'http://127.0.0.1:18080'
+$env:UNI_OUTPUT_DIR = Join-Path $PWD 'dist\vm\mp-weixin'
+npm.cmd run dev:mp-weixin
+```
+
+微信开发者工具导入 `hotel-miniapp/dist/vm/mp-weixin`，仅在本机模拟器调试时按需关闭域名校验。用管理端已派工的测试账号登录，核对房号和任务状态。结束调试后关闭该 PowerShell 窗口，避免后续构建沿用虚拟机地址。
+
+## 原地重启与检查
+
+仅在四个服务都已部署且可以暂停演示时执行。先停止业务写入，记录订单、库存、积分、任务、评价和回复等基线。保留数据卷、上传目录和私有配置。在虚拟机的 `deploy` 目录运行以下命令。
+
+```sh
+sudo docker compose stop -t 60
+sudo docker compose up -d --no-recreate --pull never --wait --wait-timeout 180
+sh check-data.sh
+python3 check-server.py
+python3 check-web.py
+```
+
+上述脚本检查数据结构、库存和服务可用性。还需将重启后的业务记录与基线逐项对照，见[本次验收范围](../docs/testing.md#v100-虚拟机验收)。若有差异，先保留现场排查，避免重新初始化或删除数据卷。

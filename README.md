@@ -2,7 +2,7 @@
 
 一套单店酒店预订与运营系统。住客在微信小程序选日期、订房、查看积分，前台在 PC 办理入住和退房，保洁员用同一个小程序接收任务。前台派工后，保洁员可开始清扫、上报异常或确认完成。
 
-**当前开发版在 [`develop`](https://github.com/CJQ596/qicheng-hotel/tree/develop)。** 默认分支 `main` 保留 M0 旧版。使用单店数据库前请先核对分支，避免用旧版服务连接新库。
+**[v1.0.0 演示版](https://github.com/CJQ596/qicheng-hotel/tree/v1.0.0)** 已通过 [Ubuntu 虚拟机验收](docs/testing.md#v100-虚拟机验收)。按[隔离部署指南](deploy/README.md)运行同一版本。`main` 保存发布版本，日常开发使用 [`develop`](https://github.com/CJQ596/qicheng-hotel/tree/develop)。
 
 [微信小程序方案](docs/miniapp-migration.md) · [支付宝沙箱](docs/alipay-sandbox.md) · [架构与数据模型](docs/architecture.md) · [业务流程](docs/business.md) · [数据库](docs/database.md) · [测试](docs/testing.md)
 
@@ -34,6 +34,8 @@
 
 微信小程序已通过 M1 至 M5 本地演示验收。微信模拟器与 PC 管理端已核对同一笔两晚订单。**iOS 和 Android 真机、真实弱网和正式发布仍未验证。**
 
+**商家回复的展示范围**　登录 PC 官网后，可在房型详情的「近期住客评价」查看商家回复。小程序仅展示住客评价。管理端支持发送回复，评价列表暂不显示已发回复正文，请先到官网核对，避免重复发送。
+
 | 阶段与记录 | 已验证的场景 |
 |---|---|
 | [M1 游客查房](docs/miniapp-m1/README.md) · [视频](docs/miniapp-m1/demo.mp4) | 无需登录查房、跨月跨年、余量、价格排序与断网重试 |
@@ -43,6 +45,7 @@
 | [M4 保洁工作台](docs/miniapp-m4/README.md) | 本人任务、开始与完成、异常重派、撤权、历史记录和房态恢复 |
 | [M5 跨角色联调](docs/miniapp-m5/README.md) | 两晚模拟支付 596 元、501 入住退房、保洁重派与房态恢复、积分与本人评价、断网重试和支付超时回查 |
 | [M5.1 保洁人员管理](docs/miniapp-m5-1/README.md) | 入职、离职、复职、任务交接、旧会话撤权与迁移回退 |
+| [M6 虚拟机演示](docs/testing.md#v100-虚拟机验收) | 三端联调、模拟支付与退款、入住退房、保洁交接、会员评价、容器重启与数据持久化 |
 | [电脑端支付宝沙箱](docs/alipay-sandbox.md) | 沙箱买家账号付款 298 元，后端验签入账，全额退款查询成功，两端订单、库存与积分核对通过 |
 
 ### 支付方式
